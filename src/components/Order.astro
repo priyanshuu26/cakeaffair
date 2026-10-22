@@ -1,0 +1,1276 @@
+---
+// Custom-cake order: a multi-step form mirroring the bakery's paper form, with Mac the mascot.
+// Pure logic in src/lib/order.ts; this file holds markup, styles and the DOM controller.
+import Drip from './Drip.astro';
+import Mascot from './Mascot.astro';
+import { flavourFamilies, orderOptions } from '../data/menu';
+import { site } from '../data/site';
+import { STEPS, ADD_ONS, DEFAULT_QTY, MAX_FLAVOURS, slug } from '../lib/order';
+
+const total = STEPS.length;
+const flavourCount = flavourFamilies.reduce((n, f) => n + f.flavours.length, 0);
+const occasions = ['Birthday', 'Wedding', 'Anniversary', 'Baby shower', 'Bridal shower', 'Engagement', 'Graduation', 'Gender reveal', 'Diwali', 'Eid', 'Christmas', 'Just because'];
+
+// Small line-drawn shape icons for the cake-type tiles (48×48)
+const shapeIcons: Record<string, string> = {
+  Round: '<path class="i-fill" d="M8 18v14c0 2.8 7.2 5 16 5s16-2.2 16-5V18"/><ellipse class="i-top" cx="24" cy="18" rx="16" ry="5"/><path d="M8 18v14c0 2.8 7.2 5 16 5s16-2.2 16-5V18"/>',
+  Square: '<path class="i-fill" d="M8 17v14l16 6 16-6V17l-16 6z"/><path class="i-top" d="M8 17l16-6 16 6-16 6z"/><path d="M8 17v14l16 6V23M40 17v14l-16 6"/>',
+  Heart: '<path class="i-top" d="M24 39C10 30 6 23 8 16.5 10 10 18 9 24 15c6-6 14-5 16 1.5 2 6.5-2 13.5-16 22.5z"/>',
+  Tiered: '<rect class="i-top" x="17" y="7" width="14" height="10" rx="1.5"/><rect class="i-fill" x="12" y="17" width="24" height="10" rx="1.5"/><rect class="i-top" x="7" y="27" width="34" height="12" rx="1.5"/>',
+  Sheet: '<path class="i-fill" d="M4 23v6l20 7 20-7v-6l-20 7z"/><path class="i-top" d="M4 23l20-7 20 7-20 7z"/><path d="M4 23v6l20 7V30M44 23v6l-20 7"/>',
+  Other: '<path class="i-top" d="M24 7c1.2 10.5 6 15.6 17 17-11 1.4-15.8 6.5-17 17-1.2-10.5-6-15.6-17-17 11-1.4 15.8-6.5 17-17z"/>',
+};
+---
+<section id="order" class="order" aria-labelledby="order-title">
+  <Drip color="var(--rose-soft)" />
+
+  <div class="container order-inner">
+    <header class="order-head">
+      <p class="label">Made to order</p>
+      <h2 id="order-title">Design your <em>cake</em></h2>
+      <p class="order-lede">
+        Fill in the details and we'll turn them into a message for the bakery.
+        Ordering is by DM, cakes are pickup only, and we take cash.
+      </p>
+    </header>
+
+    <div class="order-grid">
+      <aside class="order-mac">
+        <Mascot hint={STEPS[0].hint} />
+      </aside>
+
+      <div class="order-card" data-order-card>
+        <nav class="progress" aria-label="Order steps">
+          <span class="progress-track" aria-hidden="true"><span class="progress-fill" data-progress-fill></span></span>
+          <ol>
+          {STEPS.map((s, i) => (
+            <li>
+              <button type="button" class="progress-btn" data-goto={i} disabled={i > 0} aria-current={i === 0 ? 'step' : undefined}>
+                <span class="progress-num" aria-hidden="true">{i + 1}</span>
+                <span class="progress-label" aria-hidden="true">{s.short}</span>
+                <span class="visually-hidden">Step {i + 1}: {s.title}</span>
+              </button>
+            </li>
+          ))}
+          </ol>
+        </nav>
+
+        <form class="order-form" data-order-form novalidate>
+          <!-- 1 · About you -->
+          <div class="step" data-order-step="0" role="group" aria-labelledby="st-0">
+            <header class="step-head">
+              <p class="step-count">Step 1 of {total}</p>
+              <h3 id="st-0" tabindex="-1">About you</h3>
+              <p class="step-note">Fields marked <span class="req req--inline">*</span> are needed.</p>
+            </header>
+            <div class="fields">
+              <div class="f f--wide">
+                <label for="o-name">Your name<span class="req" aria-hidden="true">*</span></label>
+                <input id="o-name" name="name" autocomplete="name" required aria-describedby="err-name" />
+                <p class="f-err" id="err-name" data-err-for="name" hidden></p>
+              </div>
+              <div class="f">
+                <label for="o-phone">Phone<span class="req" aria-hidden="true">*</span></label>
+                <input id="o-phone" name="phone" type="tel" autocomplete="tel" required aria-describedby="err-phone" />
+                <p class="f-err" id="err-phone" data-err-for="phone" hidden></p>
+              </div>
+              <div class="f">
+                <label for="o-email">Email</label>
+                <input id="o-email" name="email" type="email" autocomplete="email" aria-describedby="err-email" />
+                <p class="f-err" id="err-email" data-err-for="email" hidden></p>
+              </div>
+              <fieldset class="f f--wide choice">
+                <legend>How should we reach you?</legend>
+                <div class="chips">
+                  {orderOptions.contact.map((c) => (
+                    <label class="chip"><input type="radio" name="contact" value={c} /><span>{c}</span></label>
+                  ))}
+                </div>
+              </fieldset>
+            </div>
+          </div>
+
+          <!-- 2 · Event & pickup -->
+          <div class="step" data-order-step="1" role="group" aria-labelledby="st-1" hidden>
+            <header class="step-head">
+              <p class="step-count">Step 2 of {total}</p>
+              <h3 id="st-1" tabindex="-1">Event &amp; pickup</h3>
+              <p class="step-note">Cakes are pickup only. We'll confirm the exact time when we reply.</p>
+            </header>
+            <div class="fields">
+              <div class="f">
+                <label for="o-event">Event date</label>
+                <input id="o-event" name="eventDate" type="date" aria-describedby="err-eventDate" />
+                <p class="f-err" id="err-eventDate" data-err-for="eventDate" hidden></p>
+              </div>
+              <div class="f">
+                <label for="o-pickup">Pickup date<span class="req" aria-hidden="true">*</span></label>
+                <input id="o-pickup" name="pickupDate" type="date" required aria-describedby="err-pickupDate" />
+                <p class="f-err" id="err-pickupDate" data-err-for="pickupDate" hidden></p>
+              </div>
+              <div class="f">
+                <label for="o-time">Pickup time</label>
+                <input id="o-time" name="pickupTime" type="time" step="900" />
+              </div>
+              <div class="f">
+                <label for="o-occasion">Occasion</label>
+                <input id="o-occasion" name="occasion" list="o-occasions" placeholder="Birthday, wedding, just because…" />
+                <datalist id="o-occasions">{occasions.map((o) => <option value={o} />)}</datalist>
+              </div>
+              <div class="f">
+                <label for="o-servings">Servings</label>
+                <input id="o-servings" name="servings" inputmode="numeric" placeholder="About how many guests?" />
+              </div>
+              <div class="f">
+                <label for="o-cakename">Name / age on cake</label>
+                <input id="o-cakename" name="cakeName" placeholder="e.g. Aanya, 5" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 3 · Size & style -->
+          <div class="step" data-order-step="2" role="group" aria-labelledby="st-2" hidden>
+            <header class="step-head">
+              <p class="step-count">Step 3 of {total}</p>
+              <h3 id="st-2" tabindex="-1">Size &amp; style</h3>
+            </header>
+            <div class="fields">
+              <fieldset class="f f--wide choice">
+                <legend>Cake shape</legend>
+                <div class="tiles">
+                  {orderOptions.cakeType.map((t) => (
+                    <label class="tile">
+                      <input type="radio" name="cakeType" value={t} />
+                      <span class="tile-face">
+                        <svg viewBox="0 0 48 48" aria-hidden="true" set:html={shapeIcons[t]} />
+                        <span>{t}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <div class="f f--wide" data-other-for="cakeType" hidden>
+                <label for="o-shape-other">Describe the shape</label>
+                <input id="o-shape-other" name="cakeTypeOther" placeholder="Number cake, letter cake, bento…" aria-describedby="err-cakeTypeOther" />
+                <p class="f-err" id="err-cakeTypeOther" data-err-for="cakeTypeOther" hidden></p>
+              </div>
+              <div class="f f--wide">
+                <label for="o-size">Tiers &amp; size details</label>
+                <textarea id="o-size" name="sizeDetails" rows="2" placeholder={'e.g. two tiers, 8" over 6", tall layers'}></textarea>
+              </div>
+            </div>
+          </div>
+
+          <!-- 4 · Flavour & filling -->
+          <div class="step" data-order-step="3" role="group" aria-labelledby="st-3" hidden>
+            <header class="step-head">
+              <p class="step-count">Step 4 of {total}</p>
+              <h3 id="st-3" tabindex="-1">Flavour &amp; filling</h3>
+            </header>
+            <div class="fields">
+              <fieldset class="f f--wide choice flv">
+                <legend>Flavours <span class="legend-aside">up to {MAX_FLAVOURS}</span></legend>
+                <div class="flv-tools">
+                  <div class="flv-search">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L20 20" /></svg>
+                    <label for="o-flv-search" class="visually-hidden">Search flavours</label>
+                    <input id="o-flv-search" type="search" placeholder={`Search ${flavourCount} flavours, e.g. mango`} autocomplete="off" data-flv-search />
+                  </div>
+                  <p class="flv-count" aria-live="polite" data-flv-count>None chosen yet</p>
+                </div>
+                <div class="flv-tray" data-flv-tray></div>
+                <div class="flv-list" data-flv-list data-lenis-prevent tabindex="-1">
+                  {flavourFamilies.map((fam) => (
+                    <div class="flv-fam" data-flv-fam>
+                      <p class="flv-fam-name">{fam.name}</p>
+                      <div class="chips">
+                        {fam.flavours.map((fl) => (
+                          <label class="chip" data-flv-chip data-key={fl.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()}>
+                            <input type="checkbox" name="flavours" value={fl} /><span>{fl}</span>
+                          </label>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                  <p class="flv-empty" data-flv-empty hidden>No flavour by that name. Describe it under filling or in your design notes.</p>
+                </div>
+                <label class="chip chip--surprise"><input type="checkbox" name="surprise" /><span>Surprise me with the baker's choice</span></label>
+                <p class="f-err" data-err-for="flavours" hidden></p>
+              </fieldset>
+              <div class="f f--wide">
+                <label for="o-filling">Filling</label>
+                <input id="o-filling" name="filling" placeholder="Fresh cream and berries, salted caramel, lotus…" />
+              </div>
+              <fieldset class="f f--wide choice">
+                <legend>Frosting</legend>
+                <div class="chips">
+                  {orderOptions.frosting.map((c) => (
+                    <label class="chip"><input type="radio" name="frosting" value={c} /><span>{c}</span></label>
+                  ))}
+                </div>
+              </fieldset>
+              <div class="f f--wide" data-other-for="frosting" hidden>
+                <label for="o-frost-other">Which frosting?</label>
+                <input id="o-frost-other" name="frostingOther" placeholder="Cream cheese, Swiss meringue, fondant…" aria-describedby="err-frostingOther" />
+                <p class="f-err" id="err-frostingOther" data-err-for="frostingOther" hidden></p>
+              </div>
+            </div>
+          </div>
+
+          <!-- 5 · Dietary -->
+          <div class="step" data-order-step="4" role="group" aria-labelledby="st-4" hidden>
+            <header class="step-head">
+              <p class="step-count">Step 5 of {total}</p>
+              <h3 id="st-4" tabindex="-1">Dietary needs</h3>
+              <p class="step-note">Choose any that apply. We'll confirm what works with your flavours.</p>
+            </header>
+            <div class="fields">
+              <fieldset class="f f--wide choice">
+                <legend>Requests</legend>
+                <div class="chips chips--toggles">
+                  {orderOptions.dietary.map((d) => (
+                    <label class="chip chip--toggle"><input type="checkbox" name="dietary" value={d} /><span>{d}</span></label>
+                  ))}
+                </div>
+              </fieldset>
+              <div class="f f--wide">
+                <label for="o-allergy">Allergies &amp; dietary notes</label>
+                <textarea id="o-allergy" name="allergies" rows="3" placeholder="Anything we should know, e.g. a severe peanut allergy"></textarea>
+              </div>
+            </div>
+          </div>
+
+          <!-- 6 · Design -->
+          <div class="step" data-order-step="5" role="group" aria-labelledby="st-5" hidden>
+            <header class="step-head">
+              <p class="step-count">Step 6 of {total}</p>
+              <h3 id="st-5" tabindex="-1">Design</h3>
+            </header>
+            <div class="fields">
+              <div class="f f--wide">
+                <label for="o-theme">Theme &amp; colours</label>
+                <input id="o-theme" name="theme" placeholder="Blush and gold, garden party, Bluey…" />
+              </div>
+              <div class="f f--wide">
+                <label for="o-desc">Description &amp; special requests</label>
+                <textarea id="o-desc" name="description" rows="4" placeholder="Tell us how you picture it: drips, florals, sprinkles, a clean minimal finish…"></textarea>
+              </div>
+              <div class="f f--wide">
+                <label for="o-topper">Topper or message</label>
+                <input id="o-topper" name="topper" placeholder="Happy 30th, Riya" />
+              </div>
+              <label class="check f--wide">
+                <input type="checkbox" name="refPhoto" />
+                <span class="check-box" aria-hidden="true"></span>
+                <span class="check-text">
+                  <span>I have a reference photo</span>
+                  <small>Send it along with your message in the DM. This site doesn't take uploads.</small>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <!-- 7 · Add-ons -->
+          <div class="step" data-order-step="6" role="group" aria-labelledby="st-6" hidden>
+            <header class="step-head">
+              <p class="step-count">Step 7 of {total}</p>
+              <h3 id="st-6" tabindex="-1">Add-ons</h3>
+              <p class="step-note">Party treats to go with the cake. Tick any and set a quantity.</p>
+            </header>
+            <ul class="addons" role="list">
+              {ADD_ONS.map((a) => (
+                <li class="addon" data-addon-row>
+                  <label class="check">
+                    <input type="checkbox" name="addon" value={a} data-addon />
+                    <span class="check-box" aria-hidden="true"></span>
+                    <span class="check-text"><span>{a}</span></span>
+                  </label>
+                  <label class="qty">
+                    <span class="visually-hidden">Quantity of {a}</span>
+                    <input type="number" name={`qty-${slug(a)}`} min="1" max="999" value={DEFAULT_QTY} inputmode="numeric" disabled data-qty />
+                  </label>
+                </li>
+              ))}
+            </ul>
+            <div class="fields">
+              <div class="f f--wide">
+                <label for="o-addon-other">Other add-ons &amp; quantities</label>
+                <input id="o-addon-other" name="addOnOther" placeholder="e.g. 24 mini cupcakes in the same colours" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 8 · Review -->
+          <div class="step step--review" data-order-step="7" role="group" aria-labelledby="st-7" hidden>
+            <header class="step-head">
+              <p class="step-count">Step 8 of {total}</p>
+              <h3 id="st-7" tabindex="-1">Review &amp; send</h3>
+              <p class="step-note">Here's your request. Send it our way and we'll reply with a quote.</p>
+            </header>
+            <div class="review" data-review></div>
+
+            <div class="send">
+              <div class="send-actions">
+                <button type="button" class="btn" data-copy data-magnetic="0.2">
+                  <svg class="send-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5" /><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8" /></svg>
+                  <svg class="send-ico send-ico--done" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                  <span data-copy-label>Copy message</span>
+                </button>
+                <a class="btn" href={site.dmUrl} target="_blank" rel="noopener" data-dm data-magnetic="0.2">
+                  Send DM<span class="visually-hidden"> (opens in a new tab)</span>
+                </a>
+                <a class="btn btn--ghost" href={`mailto:${site.email}`} data-mail data-magnetic="0.2">Email instead</a>
+              </div>
+              <p class="send-note">
+                Send DM copies your message, then opens Instagram so you can paste it in.{' '}
+                <strong>{site.dmHandle}</strong> is a placeholder handle for this demo.
+              </p>
+              <p class="visually-hidden" role="status" data-copy-status></p>
+              <details class="msg" data-msg>
+                <summary>See the message we'll send</summary>
+                <pre data-msg-text></pre>
+              </details>
+            </div>
+          </div>
+
+          <div class="nav">
+            <button type="button" class="btn btn--ghost nav-back" data-back>Back</button>
+            <button type="button" class="nav-reset" data-reset>Start over</button>
+            <button type="submit" class="btn nav-next" data-next>Next</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { gsap, reduced, scrollToTarget } from '../lib/motion';
+  import { initMagnetic } from '../lib/cursor';
+  import { setMascotHint, mascotCheer, mascotNudge } from '../lib/mascot';
+  import {
+    STEPS, MAX_FLAVOURS, collect, apply, validateStep, summarize, buildMessage, mailtoHref,
+    loadDraft, saveDraft, clearDraft, todayISO, type Errors,
+  } from '../lib/order';
+
+  const section = document.getElementById('order');
+  const form = section?.querySelector<HTMLFormElement>('[data-order-form]');
+
+  if (section && form) {
+    const REVIEW = STEPS.length - 1;
+    const card = section.querySelector<HTMLElement>('[data-order-card]')!;
+    const steps = Array.from(form.querySelectorAll<HTMLElement>('[data-order-step]'));
+    const gotoBtns = Array.from(section.querySelectorAll<HTMLButtonElement>('[data-goto]'));
+    const fill = section.querySelector<HTMLElement>('[data-progress-fill]')!;
+    const backBtn = form.querySelector<HTMLButtonElement>('[data-back]')!;
+    const nextBtn = form.querySelector<HTMLButtonElement>('[data-next]')!;
+    const resetBtn = form.querySelector<HTMLButtonElement>('[data-reset]')!;
+
+    let current = 0;
+    let visited = new Set<number>([0]);
+    let busy = false;
+
+    form.querySelectorAll<HTMLInputElement>('input[type="date"]').forEach((i) => (i.min = todayISO()));
+
+    // ---------- persistence ----------
+    let saveT = 0;
+    const persist = () => {
+      clearTimeout(saveT);
+      saveT = window.setTimeout(() => saveDraft({ state: collect(form), step: current, visited: [...visited] }), 200);
+    };
+
+    // ---------- errors ----------
+    function showErrors(errs: Errors, scope: ParentNode = steps[current]) {
+      scope.querySelectorAll<HTMLElement>('[data-err-for]').forEach((p) => {
+        const key = p.dataset.errFor!;
+        const msg = errs[key] ?? '';
+        p.textContent = msg;
+        p.hidden = !msg;
+        form!.querySelectorAll<HTMLElement>(`[name="${key}"]`).forEach((f) => {
+          if (msg) f.setAttribute('aria-invalid', 'true');
+          else f.removeAttribute('aria-invalid');
+        });
+      });
+    }
+    // Clear an error as soon as it is fixed (never add new ones while typing).
+    form.addEventListener('input', (e) => {
+      const t = e.target as HTMLElement;
+      if (t.getAttribute('aria-invalid') !== 'true') return;
+      const errs = validateStep(current, collect(form));
+      const p = steps[current].querySelector<HTMLElement>(`[data-err-for="${(t as HTMLInputElement).name}"]`);
+      if (p && !errs[(t as HTMLInputElement).name]) {
+        p.hidden = true; p.textContent = '';
+        t.removeAttribute('aria-invalid');
+      }
+    });
+
+    function check(step: number) {
+      const errs = validateStep(step, collect(form!));
+      return Object.keys(errs).length ? errs : null;
+    }
+    function flagErrors(errs: Errors) {
+      showErrors(errs);
+      const first = Object.keys(errs)[0];
+      form!.querySelector<HTMLElement>(`[name="${first}"]`)?.focus();
+      const n = Object.keys(errs).length;
+      setMascotHint(n > 1 ? `Almost. ${n} details need a look.` : 'Almost. One detail needs a look.');
+      mascotNudge();
+    }
+
+    // ---------- chrome (progress, buttons, hint) ----------
+    function updateChrome() {
+      gotoBtns.forEach((b, i) => {
+        b.disabled = !visited.has(i);
+        b.classList.toggle('is-done', visited.has(i) && i !== current);
+        if (i === current) b.setAttribute('aria-current', 'step');
+        else b.removeAttribute('aria-current');
+      });
+      fill.style.setProperty('--p', String(current / (STEPS.length - 1)));
+      backBtn.classList.toggle('is-hidden', current === 0);
+      nextBtn.hidden = current === REVIEW;
+      nextBtn.textContent = current === REVIEW - 1 ? 'Review my request' : 'Next';
+      section!.classList.toggle('is-review', current === REVIEW);
+      setMascotHint(STEPS[current].hint);
+    }
+
+    // ---------- navigation ----------
+    function goTo(target: number, opts: { celebrate?: boolean; errors?: Errors } = {}) {
+      if (target === current || busy || target < 0 || target > REVIEW) return;
+      const from = steps[current];
+      const to = steps[target];
+      const dir = target > current ? 1 : -1;
+      current = target;
+      visited.add(target);
+      if (target === REVIEW) renderReview();
+      showErrors({}, from);
+      updateChrome();
+      persist();
+
+      const settle = () => {
+        busy = false;
+        const h = to.querySelector<HTMLElement>('h3');
+        h?.focus({ preventScroll: true });
+        if (card.getBoundingClientRect().top < 0) scrollToTarget(card, -90);
+        if (opts.errors) flagErrors(opts.errors);
+        if (target === REVIEW && opts.celebrate !== false) {
+          mascotCheer();
+          const burst = (window as any).rbBurst;
+          const r = h?.getBoundingClientRect();
+          if (burst && r) setTimeout(() => burst(r.left + 120, r.top + r.height / 2, 34), 160);
+        }
+      };
+
+      if (reduced) {
+        from.hidden = true;
+        to.hidden = false;
+        settle();
+        return;
+      }
+      busy = true;
+      gsap.to(from, {
+        autoAlpha: 0, x: -28 * dir, duration: 0.22, ease: 'power2.in',
+        onComplete: () => {
+          from.hidden = true;
+          gsap.set(from, { clearProps: 'all' });
+          to.hidden = false;
+          gsap.fromTo(to, { opacity: 0, x: 40 * dir }, { opacity: 1, x: 0, duration: 0.65, ease: 'expo.out', clearProps: 'all' });
+          settle();
+        },
+      });
+    }
+
+    function next() {
+      const errs = check(current);
+      if (errs) return flagErrors(errs);
+      goTo(current + 1);
+    }
+
+    // Jump via progress or "Edit": going forward re-checks each step on the way.
+    function jump(target: number) {
+      if (target > current) {
+        for (let k = current; k < target; k++) {
+          const errs = check(k);
+          if (errs) {
+            if (k === current) flagErrors(errs);
+            else goTo(k, { errors: errs });
+            return;
+          }
+        }
+      }
+      goTo(target);
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (current < REVIEW) next();
+    });
+    backBtn.addEventListener('click', () => goTo(current - 1));
+    gotoBtns.forEach((b) => b.addEventListener('click', () => jump(+b.dataset.goto!)));
+
+    // ---------- conditional "Other" fields ----------
+    function syncOthers() {
+      form!.querySelectorAll<HTMLElement>('[data-other-for]').forEach((w) => {
+        const sel = form!.querySelector<HTMLInputElement>(`[name="${w.dataset.otherFor}"]:checked`);
+        w.hidden = sel?.value !== 'Other';
+      });
+    }
+
+    // ---------- flavours ----------
+    const flvInputs = Array.from(form.querySelectorAll<HTMLInputElement>('input[name="flavours"]'));
+    const flvCount = form.querySelector<HTMLElement>('[data-flv-count]')!;
+    const tray = form.querySelector<HTMLElement>('[data-flv-tray]')!;
+    function syncFlavours() {
+      const chosen = flvInputs.filter((i) => i.checked);
+      const full = chosen.length >= MAX_FLAVOURS;
+      flvInputs.forEach((i) => {
+        const lock = full && !i.checked;
+        i.disabled = lock;
+        i.closest('.chip')!.classList.toggle('is-locked', lock);
+      });
+      flvCount.textContent = chosen.length === 0
+        ? 'None chosen yet'
+        : full ? `${MAX_FLAVOURS} of ${MAX_FLAVOURS} chosen. Remove one to swap.` : `${chosen.length} of ${MAX_FLAVOURS} chosen`;
+      tray.replaceChildren(...chosen.map((i) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'tray-chip';
+        b.dataset.remove = i.value;
+        b.innerHTML = `<span></span><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6"/></svg>`;
+        b.firstElementChild!.textContent = i.value;
+        b.setAttribute('aria-label', `Remove ${i.value}`);
+        return b;
+      }));
+      tray.hidden = chosen.length === 0;
+    }
+    tray.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-remove]');
+      if (!b) return;
+      const input = flvInputs.find((i) => i.value === b.dataset.remove);
+      if (input) input.checked = false;
+      syncFlavours();
+      persist();
+      (tray.querySelector<HTMLElement>('[data-remove]') ?? input)?.focus();
+    });
+
+    const search = form.querySelector<HTMLInputElement>('[data-flv-search]')!;
+    const fams = Array.from(form.querySelectorAll<HTMLElement>('[data-flv-fam]'));
+    const empty = form.querySelector<HTMLElement>('[data-flv-empty]')!;
+    search.addEventListener('input', () => {
+      const term = search.value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+      let any = false;
+      fams.forEach((fam) => {
+        let some = false;
+        fam.querySelectorAll<HTMLElement>('[data-flv-chip]').forEach((c) => {
+          const hit = !term || c.dataset.key!.includes(term);
+          c.hidden = !hit;
+          some ||= hit;
+        });
+        fam.hidden = !some;
+        any ||= some;
+      });
+      empty.hidden = any;
+    });
+    search.addEventListener('keydown', (e) => { if (e.key === 'Enter') e.preventDefault(); });
+
+    // ---------- add-ons ----------
+    function syncAddOns() {
+      form!.querySelectorAll<HTMLElement>('[data-addon-row]').forEach((row) => {
+        const cb = row.querySelector<HTMLInputElement>('[data-addon]')!;
+        const qty = row.querySelector<HTMLInputElement>('[data-qty]')!;
+        qty.disabled = !cb.checked;
+        row.classList.toggle('is-on', cb.checked);
+      });
+    }
+
+    form.addEventListener('change', (e) => {
+      const t = e.target as HTMLInputElement;
+      if (t.name === 'flavours') syncFlavours();
+      if (t.matches('[data-addon]')) {
+        syncAddOns();
+        if (t.checked) t.closest('[data-addon-row]')?.querySelector<HTMLInputElement>('[data-qty]')?.select();
+      }
+      if (t.name === 'cakeType' || t.name === 'frosting') syncOthers();
+      persist();
+    });
+    form.addEventListener('input', persist);
+
+    // ---------- review ----------
+    const reviewEl = form.querySelector<HTMLElement>('[data-review]')!;
+    const msgText = form.querySelector<HTMLElement>('[data-msg-text]')!;
+    const mailLink = form.querySelector<HTMLAnchorElement>('[data-mail]')!;
+    function renderReview() {
+      const s = collect(form!);
+      const frag = document.createDocumentFragment();
+      for (const sec of summarize(s)) {
+        const box = document.createElement('section');
+        box.className = 'rv';
+        const head = document.createElement('header');
+        const h = document.createElement('h4');
+        h.textContent = sec.title;
+        const edit = document.createElement('button');
+        edit.type = 'button';
+        edit.className = 'rv-edit';
+        edit.dataset.edit = String(sec.step);
+        edit.innerHTML = 'Edit<span class="visually-hidden"></span>';
+        edit.querySelector('span')!.textContent = ` ${sec.title}`;
+        head.append(h, edit);
+        const dl = document.createElement('dl');
+        for (const [k, v] of sec.rows) {
+          const row = document.createElement('div');
+          const dt = document.createElement('dt');
+          const dd = document.createElement('dd');
+          dt.textContent = k;
+          dd.textContent = v;
+          row.append(dt, dd);
+          dl.append(row);
+        }
+        box.append(head, dl);
+        frag.append(box);
+      }
+      reviewEl.replaceChildren(frag);
+      msgText.textContent = buildMessage(s);
+      mailLink.href = mailtoHref(s);
+    }
+    reviewEl.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-edit]');
+      if (b) goTo(+b.dataset.edit!);
+    });
+
+    // ---------- send actions ----------
+    const status = form.querySelector<HTMLElement>('[data-copy-status]')!;
+    const copyBtn = form.querySelector<HTMLButtonElement>('[data-copy]')!;
+    const copyLabel = copyBtn.querySelector<HTMLElement>('[data-copy-label]')!;
+    const details = form.querySelector<HTMLDetailsElement>('[data-msg]')!;
+    async function copyMessage() {
+      const text = buildMessage(collect(form!));
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;opacity:0;top:0;left:0';
+        document.body.append(ta);
+        ta.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch { /* ignore */ }
+        ta.remove();
+        return ok;
+      }
+    }
+    let copiedT = 0;
+    copyBtn.addEventListener('click', async () => {
+      const ok = await copyMessage();
+      if (ok) {
+        copyBtn.classList.add('is-copied');
+        copyLabel.textContent = 'Copied';
+        status.textContent = 'Message copied to your clipboard.';
+        clearTimeout(copiedT);
+        copiedT = window.setTimeout(() => {
+          copyBtn.classList.remove('is-copied');
+          copyLabel.textContent = 'Copy message';
+        }, 2600);
+      } else {
+        details.open = true;
+        status.textContent = "Couldn't copy automatically. Select the message below and copy it.";
+      }
+    });
+    form.querySelector<HTMLAnchorElement>('[data-dm]')!.addEventListener('click', async () => {
+      const ok = await copyMessage();
+      status.textContent = ok ? 'Message copied. Paste it into the DM.' : 'Opening the DM. Copy the message below to paste it in.';
+      if (!ok) details.open = true;
+    });
+
+    // ---------- start over (two-tap confirm) ----------
+    let armT = 0;
+    resetBtn.addEventListener('click', () => {
+      if (!resetBtn.classList.contains('is-armed')) {
+        resetBtn.classList.add('is-armed');
+        resetBtn.textContent = 'Clear everything?';
+        armT = window.setTimeout(() => {
+          resetBtn.classList.remove('is-armed');
+          resetBtn.textContent = 'Start over';
+        }, 3200);
+        return;
+      }
+      clearTimeout(armT);
+      resetBtn.classList.remove('is-armed');
+      resetBtn.textContent = 'Start over';
+      form!.reset();
+      clearDraft();
+      steps.forEach((s, i) => (s.hidden = i !== 0));
+      showErrors({}, form!);
+      current = 0;
+      visited = new Set([0]);
+      syncAll();
+      updateChrome();
+      steps[0].querySelector<HTMLElement>('h3')?.focus({ preventScroll: true });
+      if (card.getBoundingClientRect().top < 0) scrollToTarget(card, -90);
+    });
+
+    // ---------- init ----------
+    function syncAll() {
+      syncFlavours();
+      syncAddOns();
+      syncOthers();
+      search.value = '';
+      search.dispatchEvent(new Event('input'));
+    }
+    const draft = loadDraft();
+    if (draft) {
+      apply(form, draft.state);
+      visited = new Set(draft.visited.filter((n) => n >= 0 && n <= REVIEW));
+      visited.add(draft.step);
+      current = draft.step;
+      steps.forEach((s, i) => (s.hidden = i !== current));
+      if (current === REVIEW) renderReview();
+    }
+    syncAll();
+    updateChrome();
+    initMagnetic(section);
+  }
+</script>
+
+<style>
+  .order {
+    position: relative;
+    background: var(--batter);
+    padding-block: clamp(150px, 15vw, 230px) clamp(110px, 12vw, 180px);
+  }
+
+  .order-head {
+    max-width: 46rem;
+    margin-bottom: clamp(2.5rem, 5vw, 4.5rem);
+  }
+  .order-head .label { margin: 0 0 .6rem; }
+  .order-head h2 { font-size: var(--step-5); }
+  .order-head h2 em { font-style: italic; color: var(--raspberry); }
+  .order-lede {
+    margin: 1.4rem 0 0;
+    font-size: 1.1875rem;
+    color: var(--cocoa-soft);
+    max-width: 38rem;
+  }
+
+  .order-grid {
+    display: grid;
+    gap: clamp(1.5rem, 4vw, 4rem);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  @media (min-width: 900px) {
+    .order-grid { grid-template-columns: minmax(240px, 0.36fr) minmax(0, 1fr); align-items: start; }
+    .order-mac { position: sticky; top: 13vh; padding-top: 1rem; }
+  }
+
+  /* ---------- card ---------- */
+  .order-card {
+    --line: rgb(46 26 22 / .22);
+    position: relative;
+    background: #FFFBF6;
+    border: 1px solid rgb(184 138 74 / .4);
+    border-radius: var(--radius-soft);
+    padding: clamp(1.4rem, 4vw, 3.2rem);
+    box-shadow: 0 40px 80px -48px rgb(46 26 22 / .35), 0 2px 0 rgb(255 255 255 / .8) inset;
+  }
+  .order-card::before {
+    content: '';
+    position: absolute;
+    inset: 9px;
+    border: 1px solid rgb(184 138 74 / .18);
+    border-radius: calc(var(--radius-soft) - 8px);
+    pointer-events: none;
+  }
+
+  /* ---------- progress ---------- */
+  .progress {
+    position: relative;
+    margin: 0 0 clamp(2rem, 4vw, 2.8rem);
+  }
+  .progress ol {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+  .progress-track {
+    position: absolute;
+    left: calc(100% / 16); right: calc(100% / 16);
+    top: 15px;
+    height: 1px;
+    background: rgb(184 138 74 / .45);
+  }
+  .progress-fill {
+    --p: 0;
+    position: absolute; inset: -0.5px auto -0.5px 0;
+    width: calc(var(--p) * 100%);
+    background: var(--raspberry);
+    transition: width .7s var(--ease-out);
+  }
+  .progress li { display: flex; justify-content: center; }
+  .progress-btn {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: .45rem;
+    padding: 0;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    color: var(--cocoa-soft);
+  }
+  .progress-btn:disabled { cursor: default; }
+  .progress-num {
+    width: 31px; height: 31px;
+    display: grid; place-items: center;
+    border-radius: 50%;
+    background: #FFFBF6;
+    border: 1px solid rgb(184 138 74 / .6);
+    font-family: var(--font-display);
+    font-size: .95rem;
+    line-height: 1;
+    transition: background-color var(--dur-ui), color var(--dur-ui), border-color var(--dur-ui), transform .4s var(--ease-out);
+  }
+  .progress-label { font-size: .8125rem; letter-spacing: .01em; }
+  .progress-btn.is-done .progress-num { background: var(--rose-soft); border-color: var(--rose); color: var(--cocoa); }
+  .progress-btn.is-done:hover .progress-num { border-color: var(--raspberry); }
+  .progress-btn[aria-current='step'] { color: var(--cocoa); }
+  .progress-btn[aria-current='step'] .progress-num {
+    background: var(--raspberry); border-color: var(--raspberry); color: var(--batter); transform: scale(1.12);
+  }
+  .progress-btn:disabled .progress-num { color: rgb(90 67 60 / .75); }
+  @media (max-width: 640px) {
+    .progress-label { display: none; }
+    .progress-num { width: 28px; height: 28px; font-size: .875rem; }
+    .progress-track { top: 14px; }
+  }
+
+  /* ---------- steps ---------- */
+  .step-head { margin-bottom: clamp(1.5rem, 3vw, 2.2rem); }
+  .step-count {
+    margin: 0 0 .3rem;
+    font-family: var(--font-display);
+    font-style: italic;
+    font-size: 1.05rem;
+    color: var(--raspberry);
+  }
+  .step-head h3 { font-size: var(--step-4); outline: none; }
+  .step-head h3:focus-visible { outline: 2px solid var(--raspberry); outline-offset: 6px; }
+  .step-note { margin: .8rem 0 0; color: var(--cocoa-soft); font-size: 1rem; }
+  .req { color: var(--raspberry); margin-left: .15em; }
+  .req--inline { margin: 0; }
+
+  .fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.7rem 2rem;
+  }
+  .f--wide { grid-column: 1 / -1; }
+  @media (max-width: 640px) {
+    .fields { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  }
+
+  .f { display: grid; gap: .25rem; min-width: 0; }
+  .f[hidden] { display: none; }
+  .f > label {
+    font-size: .9375rem;
+    color: var(--cocoa-soft);
+    transition: color var(--dur-ui);
+  }
+  .f:focus-within > label { color: var(--raspberry); }
+  .f > input, .f > textarea {
+    width: 100%;
+    min-width: 0;
+    padding: .5rem 0 .55rem;
+    border: 0;
+    border-bottom: 1.5px solid var(--line);
+    border-radius: 0;
+    background: transparent;
+    color: var(--cocoa);
+    font: inherit;
+    font-size: 1.125rem;
+    line-height: 1.4;
+    color-scheme: light;
+    transition: border-color var(--dur-ui), box-shadow var(--dur-ui);
+  }
+  .f > textarea { resize: vertical; min-height: 3.2em; }
+  .f > input:hover, .f > textarea:hover { border-bottom-color: rgb(46 26 22 / .45); }
+  .f > input:focus, .f > textarea:focus {
+    outline: none;
+    border-bottom-color: var(--raspberry);
+    box-shadow: 0 1.5px 0 var(--raspberry);
+  }
+  .f > input::placeholder, .f > textarea::placeholder { color: rgb(90 67 60 / .55); }
+  .f > input[aria-invalid='true'], .f > textarea[aria-invalid='true'] {
+    border-bottom-color: var(--raspberry-deep);
+    box-shadow: 0 1.5px 0 var(--raspberry-deep);
+  }
+  .f > input::-webkit-calendar-picker-indicator { opacity: .55; cursor: pointer; }
+  .f > input[type='date']:not(:focus):invalid,
+  .f > input[type='time']:not(:focus):invalid { color: rgb(90 67 60 / .7); }
+
+  .f-err {
+    display: flex;
+    align-items: flex-start;
+    gap: .45rem;
+    margin: .35rem 0 0;
+    font-size: .9375rem;
+    line-height: 1.4;
+    color: var(--raspberry-deep);
+  }
+  .f-err[hidden] { display: none; }
+  .f-err::before {
+    content: '';
+    flex: none;
+    width: 6px; height: 6px;
+    margin-top: .5em;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  fieldset.f { border: 0; margin: 0; padding: 0; }
+  .choice legend {
+    padding: 0;
+    margin-bottom: .9rem;
+    font-family: var(--font-display);
+    font-style: italic;
+    font-size: 1.35rem;
+    color: var(--cocoa);
+  }
+  .legend-aside { font-family: var(--font-body); font-style: normal; font-size: .9375rem; color: var(--cocoa-soft); margin-left: .4rem; }
+
+  /* ---------- chips (radio / checkbox pills) ---------- */
+  .chips { display: flex; flex-wrap: wrap; gap: .5rem; }
+  .chip { position: relative; display: inline-flex; }
+  .chip[hidden] { display: none; }
+  .chip input {
+    position: absolute; inset: 0;
+    margin: 0; opacity: 0;
+    cursor: pointer;
+  }
+  .chip > span {
+    display: inline-flex;
+    align-items: center;
+    gap: .45em;
+    padding: .5em 1.05em;
+    border: 1px solid rgb(46 26 22 / .22);
+    border-radius: var(--radius-pill);
+    background: rgb(255 255 255 / .6);
+    font-size: 1rem;
+    line-height: 1.3;
+    color: var(--cocoa);
+    transition: background-color var(--dur-ui), border-color var(--dur-ui), color var(--dur-ui), transform .2s var(--ease-out);
+    pointer-events: none;
+  }
+  .chip:hover > span { border-color: var(--cocoa); background: var(--rose-soft); }
+  .chip input:checked + span { background: var(--raspberry); border-color: var(--raspberry); color: var(--batter); }
+  .chip input:checked + span::before {
+    content: '';
+    width: .55em; height: .3em;
+    border-left: 1.6px solid currentColor;
+    border-bottom: 1.6px solid currentColor;
+    transform: translateY(-.12em) rotate(-45deg);
+  }
+  .chip input:focus-visible + span { outline: 2px solid var(--raspberry); outline-offset: 3px; }
+  .chip input:active + span { transform: scale(.96); }
+  .chip.is-locked > span { opacity: .45; }
+  .chip.is-locked:hover > span { background: rgb(255 255 255 / .6); border-color: rgb(46 26 22 / .22); }
+  .chip.is-locked input { cursor: not-allowed; }
+
+  .chip--toggle > span { padding: .7em 1.3em .7em 1rem; font-size: 1.0625rem; }
+  .chip--toggle > span::before {
+    content: '' !important;
+    width: 1.05em !important; height: 1.05em !important;
+    border: 1.5px solid rgb(46 26 22 / .35) !important;
+    border-radius: 50%;
+    transform: none !important;
+    transition: background-color var(--dur-ui), border-color var(--dur-ui);
+  }
+  .chip--toggle input:checked + span { background: var(--sage-deep); border-color: var(--sage-deep); }
+  .chip--toggle input:checked + span::before {
+    border-color: var(--batter) !important;
+    background: var(--batter) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.6 2.5L12 5.5' fill='none' stroke='%2356694C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 80% no-repeat;
+  }
+
+  /* ---------- shape tiles ---------- */
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .75rem;
+  }
+  @media (max-width: 640px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .tile { position: relative; display: block; }
+  .tile input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .tile-face {
+    display: grid;
+    justify-items: center;
+    gap: .55rem;
+    padding: 1.15rem .75rem 1rem;
+    border: 1px solid rgb(46 26 22 / .16);
+    border-radius: 20px;
+    background: rgb(255 255 255 / .55);
+    pointer-events: none;
+    font-family: var(--font-display);
+    font-size: 1.15rem;
+    transition: background-color var(--dur-ui), border-color var(--dur-ui), transform .35s var(--ease-out), box-shadow .35s var(--ease-out);
+  }
+  .tile-face svg {
+    width: 52px; height: 52px;
+    fill: none;
+    stroke: var(--cocoa);
+    stroke-width: 1.4;
+    stroke-linejoin: round;
+    stroke-linecap: round;
+    transition: transform .5s var(--ease-out);
+  }
+  .tile-face svg :global(.i-top) { fill: var(--rose-soft); }
+  .tile-face svg :global(.i-fill) { fill: var(--batter-deep); stroke: none; }
+  .tile:hover .tile-face { border-color: rgb(46 26 22 / .4); transform: translateY(-2px); }
+  .tile:hover .tile-face svg { transform: translateY(-2px) rotate(-4deg); }
+  .tile input:checked + .tile-face {
+    border-color: var(--raspberry);
+    background: #FDF0EE;
+    box-shadow: 0 0 0 1px var(--raspberry), 0 16px 30px -22px rgb(156 61 78 / .7);
+  }
+  .tile input:checked + .tile-face svg :global(.i-top) { fill: var(--rose); }
+  .tile input:focus-visible + .tile-face { outline: 2px solid var(--raspberry); outline-offset: 3px; }
+
+  /* ---------- flavour picker ---------- */
+  .flv-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem 1.5rem;
+    margin-bottom: .9rem;
+  }
+  .flv-search {
+    flex: 1 1 18rem;
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    padding: .2rem 1rem;
+    border-radius: var(--radius-pill);
+    background: var(--batter-deep);
+    border: 1px solid transparent;
+    transition: border-color var(--dur-ui), background-color var(--dur-ui);
+  }
+  .flv-search:focus-within { border-color: var(--raspberry); background: #fff; }
+  .flv-search svg { width: 18px; flex: none; fill: none; stroke: var(--cocoa-soft); stroke-width: 1.8; stroke-linecap: round; }
+  .flv-search input {
+    flex: 1; min-width: 0;
+    border: 0; background: transparent;
+    padding: .6rem 0;
+    font: inherit; font-size: 1rem; color: var(--cocoa);
+  }
+  .flv-search input:focus { outline: none; }
+  .flv-search input::placeholder { color: rgb(90 67 60 / .65); }
+  .flv-count { margin: 0; font-size: .9375rem; color: var(--cocoa-soft); }
+
+  .flv-tray { display: flex; flex-wrap: wrap; gap: .4rem; margin-bottom: .9rem; }
+  .flv-tray[hidden] { display: none; }
+  .flv-tray :global(.tray-chip) {
+    display: inline-flex; align-items: center; gap: .5rem;
+    padding: .35em .6em .35em .9em;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--cocoa);
+    color: var(--batter);
+    font-size: .9375rem;
+    cursor: pointer;
+  }
+  .flv-tray :global(.tray-chip svg) { width: 14px; height: 14px; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+  .flv-tray :global(.tray-chip:hover) { background: var(--raspberry-deep); }
+
+  .flv-list {
+    max-height: 360px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: .25rem 1rem 1rem 0;
+    margin-right: -.5rem;
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 36px), transparent);
+    scrollbar-width: thin;
+    scrollbar-color: var(--rose) transparent;
+  }
+  .flv-list:focus { outline: none; }
+  .flv-fam + .flv-fam { margin-top: 1.4rem; }
+  .flv-fam[hidden] { display: none; }
+  .flv-fam-name {
+    margin: 0 0 .6rem;
+    font-family: var(--font-display);
+    font-style: italic;
+    font-size: 1.05rem;
+    color: var(--raspberry);
+    display: flex; align-items: center; gap: .8rem;
+  }
+  .flv-fam-name::after { content: ''; flex: 1; height: 1px; background: rgb(184 138 74 / .4); }
+  .flv .chip > span { font-size: .9375rem; padding: .42em .9em; }
+  .flv-empty { margin: .5rem 0; color: var(--cocoa-soft); }
+  .chip--surprise { margin-top: 1rem; }
+  .chip--surprise > span { border-style: dashed; font-family: var(--font-display); font-style: italic; font-size: 1.05rem !important; }
+
+  /* ---------- custom checkbox ---------- */
+  .check { position: relative; display: flex; align-items: flex-start; gap: .8rem; cursor: pointer; }
+  .check input { position: absolute; opacity: 0; width: 22px; height: 22px; margin: 0; cursor: pointer; }
+  .check-box {
+    flex: none;
+    width: 22px; height: 22px;
+    margin-top: .12em;
+    border: 1.5px solid rgb(46 26 22 / .4);
+    border-radius: 7px;
+    background: #fff;
+    transition: background-color var(--dur-ui), border-color var(--dur-ui);
+  }
+  .check input:checked + .check-box {
+    background: var(--raspberry) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.6 2.5L12 5.5' fill='none' stroke='%23FBF3EA' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 85% no-repeat;
+    border-color: var(--raspberry);
+  }
+  .check input:focus-visible + .check-box { outline: 2px solid var(--raspberry); outline-offset: 3px; }
+  .check:hover .check-box { border-color: var(--cocoa); }
+  .check-text { display: grid; gap: .15rem; }
+  .check-text small { font-size: .9375rem; color: var(--cocoa-soft); line-height: 1.45; }
+
+  /* ---------- add-ons ---------- */
+  .addons {
+    list-style: none;
+    margin: 0 0 2rem;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 2rem;
+  }
+  @media (max-width: 640px) { .addons { grid-template-columns: minmax(0, 1fr); } }
+  .addon {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 3.2rem;
+    border-bottom: 1px solid rgb(184 138 74 / .28);
+  }
+  .addon .check { flex: 1; padding: .6rem 0; font-size: 1.0625rem; }
+  .addon .check-box { margin-top: .1em; }
+  .qty input {
+    width: 4.4rem;
+    padding: .3rem .4rem .3rem .7rem;
+    border: 1px solid rgb(46 26 22 / .2);
+    border-radius: var(--radius-pill);
+    background: #fff;
+    font: inherit;
+    font-size: 1rem;
+    color: var(--cocoa);
+    text-align: center;
+    transition: opacity var(--dur-ui), border-color var(--dur-ui);
+  }
+  .qty input:disabled { opacity: 0; pointer-events: none; }
+  .qty input:focus { outline: none; border-color: var(--raspberry); box-shadow: 0 0 0 1px var(--raspberry); }
+  .addon.is-on .check-text span { color: var(--raspberry-deep); }
+
+  /* ---------- review ---------- */
+  .review {
+    columns: 2;
+    column-gap: 1rem;
+    margin-bottom: 2.2rem;
+  }
+  @media (max-width: 640px) { .review { columns: 1; } }
+  .review :global(.rv) {
+    break-inside: avoid;
+    margin-bottom: 1rem;
+    padding: 1.2rem 1.35rem 1.1rem;
+    border-radius: 20px;
+    background: var(--batter);
+    border: 1px solid rgb(184 138 74 / .3);
+  }
+  .review :global(.rv header) {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 1rem;
+    padding-bottom: .55rem; margin-bottom: .7rem;
+    border-bottom: 1px solid rgb(184 138 74 / .35);
+  }
+  .review :global(.rv h4) { font-style: italic; font-size: 1.35rem; }
+  .review :global(.rv-edit) {
+    padding: .2em .1em;
+    border: 0; background: none;
+    font-size: .9375rem;
+    color: var(--raspberry);
+    text-decoration: underline;
+    text-underline-offset: .2em;
+    cursor: pointer;
+  }
+  .review :global(.rv-edit:hover) { color: var(--raspberry-deep); }
+  .review :global(dl) { margin: 0; display: grid; gap: .55rem; }
+  .review :global(dl > div) { display: grid; grid-template-columns: minmax(6.5rem, 38%) 1fr; gap: .8rem; }
+  .review :global(dt) { font-size: .9375rem; color: var(--cocoa-soft); }
+  .review :global(dd) { margin: 0; font-size: 1rem; line-height: 1.45; overflow-wrap: anywhere; }
+
+  .send {
+    padding: clamp(1.3rem, 3vw, 2rem);
+    border-radius: 22px;
+    background: var(--rose-soft);
+  }
+  .send-actions { display: flex; flex-wrap: wrap; gap: .7rem; }
+  .send-actions .btn { padding: .95em 1.55em; }
+  .send-ico { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+  .send-ico--done { display: none; }
+  [data-copy].is-copied { --bg: var(--sage-deep); }
+  [data-copy].is-copied .send-ico { display: none; }
+  [data-copy].is-copied .send-ico--done { display: block; }
+  .send-note { margin: 1rem 0 0; font-size: .9375rem; color: var(--cocoa-soft); }
+  .send-note strong { color: var(--cocoa); font-weight: 500; }
+  .msg { margin-top: 1rem; }
+  .msg summary {
+    cursor: pointer;
+    font-size: .9375rem;
+    color: var(--raspberry);
+    text-decoration: underline;
+    text-underline-offset: .2em;
+    width: fit-content;
+  }
+  .msg pre {
+    margin: .8rem 0 0;
+    padding: 1rem 1.2rem;
+    max-height: 18rem;
+    overflow: auto;
+    background: #FFFBF6;
+    border-radius: 14px;
+    font-family: var(--font-body);
+    font-size: .9375rem;
+    line-height: 1.55;
+    white-space: pre-wrap;
+    color: var(--cocoa);
+  }
+
+  /* ---------- nav ---------- */
+  .nav {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-top: clamp(2rem, 4vw, 2.8rem);
+    padding-top: 1.5rem;
+    border-top: 1px solid rgb(184 138 74 / .35);
+  }
+  .nav-back.is-hidden { visibility: hidden; }
+  .nav-reset {
+    margin-left: auto;
+    padding: .4em .2em;
+    background: none;
+    border: 0;
+    font-size: .9375rem;
+    color: var(--cocoa-soft);
+    text-decoration: underline;
+    text-decoration-color: rgb(90 67 60 / .4);
+    text-underline-offset: .25em;
+    cursor: pointer;
+  }
+  .nav-reset:hover { color: var(--cocoa); }
+  .nav-reset.is-armed { color: var(--raspberry-deep); text-decoration-color: currentColor; }
+  .nav-next { min-width: 8.5rem; justify-content: center; }
+  .nav-next[hidden] { display: none; }
+  .order.is-review .nav-reset { margin-left: auto; }
+  @media (max-width: 480px) {
+    .nav { flex-wrap: wrap; }
+    .nav .btn { padding: .9em 1.3em; }
+    .nav-reset { order: 3; width: 100%; margin: 0; text-align: center; }
+    .nav-next { margin-left: auto; }
+  }
+</style>

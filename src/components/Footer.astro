@@ -1,0 +1,267 @@
+---
+// Footer: cream frosting drips onto chocolate. Ordering line, placeholder contacts,
+// brand phrases on a slow marquee, optional ganache-pour video, giant cropped wordmark.
+import Drip from './Drip.astro';
+import { site, media, credit } from '../data/site';
+
+const year = new Date().getFullYear();
+const phrases = [
+  'Cakes make people happier',
+  'Homemade happiness, always in season',
+  'Support small businesses',
+  'Good things are baked here',
+  'Sweeter moments, brighter days',
+];
+const tel = site.phone.replace(/[^\d+]/g, '');
+---
+<footer class="ft" id="contact" data-cursor-light>
+  <Drip color="var(--batter)" />
+
+  {media.footerLoop.ready && (
+    <video class="ft-video" autoplay muted loop playsinline preload="metadata" poster={media.footerLoop.poster} aria-hidden="true" data-ft-video>
+      <source src={media.footerLoop.webm} type="video/webm" />
+      <source src={media.footerLoop.mp4} type="video/mp4" />
+    </video>
+  )}
+
+  <div class="container ft-top">
+    <div class="ft-cta">
+      <p class="ft-script script">Baked with love</p>
+      <h2 class="ft-line">Pickup only.<br /><em>Message us</em> to order.</h2>
+      <p class="ft-sub">Custom cakes and party treats, made to order. Eggless, gluten-free and sugar-free options. Cash on pickup.</p>
+      <div class="ft-actions">
+        <a class="btn ft-dm" href={site.dmUrl} target="_blank" rel="noopener" data-magnetic="0.3">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.2" cy="6.8" r="1" class="dot" /></svg>
+          Message {site.dmHandle}<span class="visually-hidden"> (opens in a new tab)</span>
+        </a>
+        <a class="ft-link" href="#order" data-ft-scroll>or design your cake first</a>
+      </div>
+    </div>
+
+    <dl class="ft-contact">
+      <div><dt>Instagram</dt><dd><a href={site.dmUrl} target="_blank" rel="noopener">{site.dmHandle}</a></dd></div>
+      <div><dt>Email</dt><dd><a href={`mailto:${site.email}`}>{site.email}</a></dd></div>
+      <div><dt>Phone</dt><dd><a href={`tel:${tel}`}>{site.phone}</a></dd></div>
+      <div><dt>Pickup from</dt><dd>{site.location}</dd></div>
+      <div><dt>Payment</dt><dd>Cash on pickup</dd></div>
+    </dl>
+  </div>
+
+  <div class="ft-marquee">
+    <div class="ft-track">
+      {[0, 1].map((copy) => (
+        <ul class="ft-phrases" role="list" aria-hidden={copy === 1 ? 'true' : undefined}>
+          {phrases.map((p) => (
+            <li>
+              <span>{p}</span>
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 17C3.5 12.6 1.8 9.2 2.7 6.4 3.7 3.4 7.4 2.9 10 5.6c2.6-2.7 6.3-2.2 7.3.8.9 2.8-.8 6.2-7.3 10.6z" /></svg>
+            </li>
+          ))}
+        </ul>
+      ))}
+    </div>
+  </div>
+
+  <div class="container ft-small">
+    <p>© {year} {site.name} · Bakery contact details are placeholders.</p>
+    <a href="#main" data-ft-scroll>Back to top</a>
+    <p class="ft-credit">
+      Website designed and developed by <span class="ft-credit__name">{credit.name}</span>{' · '}
+      <a href={`mailto:${credit.email}`}>{credit.email}</a>{' · '}
+      <a href={`tel:${credit.tel}`}>{credit.phone}</a>
+      <span class="ft-credit__legal">Website design and code © {year} {credit.name}. All rights reserved. Copying or reuse without written permission is not allowed.</span>
+    </p>
+  </div>
+
+  <p class="ft-wordmark" aria-hidden="true">{site.brand.first} {site.brand.join && <em>{site.brand.join}</em>} {site.brand.second}</p>
+</footer>
+
+<script>
+  import { reduced, scrollToTarget } from '../lib/motion';
+  import { initMagnetic } from '../lib/cursor';
+  const ft = document.querySelector<HTMLElement>('.ft');
+  if (ft) {
+    initMagnetic(ft);
+    ft.querySelectorAll<HTMLAnchorElement>('[data-ft-scroll]').forEach((a) =>
+      a.addEventListener('click', (e) => {
+        const target = document.querySelector<HTMLElement>(a.getAttribute('href')!);
+        if (!target) return;
+        e.preventDefault();
+        scrollToTarget(target);
+      }),
+    );
+    const video = ft.querySelector<HTMLVideoElement>('[data-ft-video]');
+    if (video && reduced) { video.removeAttribute('autoplay'); video.pause(); }
+  }
+</script>
+
+<style>
+  .ft {
+    --ink-soft: rgb(251 243 234 / .74);
+    position: relative;
+    overflow: hidden;
+    background: var(--cocoa);
+    color: var(--batter);
+    padding-top: clamp(150px, 15vw, 240px);
+  }
+
+  .ft-video {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    object-fit: cover;
+    opacity: .16;
+    pointer-events: none;
+  }
+
+  .ft-top {
+    position: relative;
+    display: grid;
+    gap: clamp(3rem, 6vw, 5rem);
+    align-items: end;
+    padding-bottom: clamp(3.5rem, 7vw, 6rem);
+  }
+  @media (min-width: 960px) {
+    .ft-top { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+  }
+
+  .ft-script {
+    margin: 0 0 .2rem;
+    font-size: clamp(2.2rem, 4vw, 3.2rem);
+    line-height: 1;
+    color: var(--rose);
+    transform: rotate(-4deg);
+    transform-origin: left bottom;
+  }
+  .ft-line {
+    font-size: clamp(2.9rem, 7.4vw, 6.6rem);
+    line-height: .98;
+    letter-spacing: -0.025em;
+    color: var(--batter);
+  }
+  .ft-line em { font-style: italic; color: var(--rose); }
+  .ft-sub {
+    margin: 1.6rem 0 0;
+    max-width: 34rem;
+    font-size: 1.0625rem;
+    color: var(--ink-soft);
+  }
+
+  .ft-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 1rem 1.6rem;
+    margin-top: 2.2rem;
+  }
+  .ft-dm { --bg: var(--rose); --fg: var(--cocoa); font-size: 1.0625rem; padding: 1.05em 1.8em; }
+  .ft-dm:hover { --bg: var(--batter); }
+  .ft-dm svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+  .ft-dm svg .dot { fill: currentColor; stroke: none; }
+  .ft-link {
+    color: var(--batter);
+    text-decoration-color: rgb(233 183 177 / .7);
+    font-size: 1rem;
+  }
+  .ft-link:hover { color: var(--rose); }
+
+  .ft :focus-visible { outline-color: var(--rose); }
+
+  .ft-contact {
+    margin: 0;
+    display: grid;
+    gap: 0;
+    border-top: 1px solid rgb(184 138 74 / .5);
+  }
+  .ft-contact > div {
+    display: grid;
+    grid-template-columns: 8.5rem 1fr;
+    gap: 1rem;
+    align-items: baseline;
+    padding: .95rem 0;
+    border-bottom: 1px solid rgb(184 138 74 / .5);
+  }
+  @media (max-width: 520px) { .ft-contact > div { grid-template-columns: 6.5rem 1fr; } }
+  .ft-contact dt {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-size: 1.05rem;
+    color: var(--rose);
+  }
+  .ft-contact dd { margin: 0; font-size: 1.0625rem; overflow-wrap: anywhere; }
+  .ft-contact a { color: var(--batter); text-decoration: none; background: linear-gradient(var(--rose), var(--rose)) 0 100% / 0 1px no-repeat; transition: background-size .5s var(--ease-out); }
+  .ft-contact a:hover { background-size: 100% 1px; }
+
+  /* ---------- marquee ---------- */
+  .ft-marquee {
+    position: relative;
+    overflow: hidden;
+    padding-block: clamp(1.2rem, 2.4vw, 1.8rem);
+    border-block: 1px solid rgb(184 138 74 / .5);
+  }
+  .ft-track {
+    display: flex;
+    width: max-content;
+    animation: ft-marquee 70s linear infinite;
+  }
+  .ft-marquee:hover .ft-track { animation-play-state: paused; }
+  .ft-phrases {
+    display: flex;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .ft-phrases li {
+    display: flex;
+    align-items: center;
+    gap: clamp(1.4rem, 3vw, 2.6rem);
+    padding-right: clamp(1.4rem, 3vw, 2.6rem);
+    white-space: nowrap;
+    font-family: var(--font-display);
+    font-style: italic;
+    font-size: clamp(1.6rem, 3.4vw, 2.7rem);
+    line-height: 1.1;
+    color: var(--batter);
+  }
+  .ft-phrases li:nth-child(even) span { color: var(--rose); }
+  .ft-phrases svg { width: .55em; height: .55em; fill: var(--gilt); flex: none; }
+  @keyframes ft-marquee { to { transform: translateX(-50%); } }
+  @media (prefers-reduced-motion: reduce) {
+    .ft-track { animation: none; }
+    .ft-marquee { overflow-x: auto; }
+  }
+
+  /* ---------- small print ---------- */
+  .ft-small {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: .6rem 2rem;
+    padding-block: 1.6rem 0;
+    font-size: .9375rem;
+    color: var(--ink-soft);
+  }
+  .ft-small p { margin: 0; max-width: none; }
+  .ft-credit { flex-basis: 100%; margin-top: .4rem !important; font-size: 1rem; color: rgb(251 243 234 / .9); }
+  .ft-credit__name { font-family: var(--font-display); font-style: italic; font-size: 1.2em; color: var(--rose); }
+  .ft-credit__legal { display: block; margin-top: .35rem; font-size: .8rem; color: rgb(251 243 234 / .6); }
+  .ft-small a { color: var(--batter); text-decoration-color: rgb(233 183 177 / .7); }
+  .ft-small a:hover { color: var(--rose); }
+
+  /* ---------- giant cropped wordmark ---------- */
+  .ft-wordmark {
+    margin: clamp(1rem, 3vw, 2.5rem) 0 -0.24em;
+    max-width: none;
+    text-align: center;
+    white-space: nowrap;
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: 18.5vw;
+    line-height: .9;
+    letter-spacing: -0.035em;
+    color: #3D2520;
+    user-select: none;
+    pointer-events: none;
+  }
+  .ft-wordmark em { font-style: italic; color: #4A2D27; }
+</style>

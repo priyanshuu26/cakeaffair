@@ -1,0 +1,638 @@
+---
+// Flavours: a pinned horizontal "flavour book" of four panels (vertical stack on mobile / reduced motion).
+import Drip from './Drip.astro';
+import { flavourFamilies } from '../data/menu';
+import { media } from '../data/site';
+
+const ones = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve',
+  'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'];
+const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+const words = (n: number) => (n < 20 ? ones[n] : tens[Math.floor(n / 10)] + (n % 10 ? '-' + ones[n % 10] : ''));
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+const total = flavourFamilies.reduce((sum, f) => sum + f.flavours.length, 0);
+const totalWords = cap(words(total));
+
+// Jalebi spiral for the Indian Fusion panel: a hand-piped coil with a slight wobble.
+const jalebi = (() => {
+  const cx = 200, cy = 200, turns = 3.4, steps = 360;
+  let d = '';
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const th = t * turns * Math.PI * 2;
+    const r = 24 + t * 150 + Math.sin(th * 4.5) * 2.6;
+    d += `${i ? 'L' : 'M'}${(cx + r * Math.cos(th)).toFixed(1)} ${(cy + r * Math.sin(th)).toFixed(1)}`;
+  }
+  return d;
+})();
+
+// Split a family name so "&" can be set in italic and words can rise in.
+const nameParts = (name: string) => name.split(' ');
+---
+<section id="flavours" class="flv" aria-labelledby="flavours-title">
+  <Drip color="var(--batter-deep)" />
+
+  <header class="flv__intro container">
+    <p class="label flv__kicker">The flavour book</p>
+    <h2 id="flavours-title" class="flv__title">
+      {totalWords} flavours,<br /><em>and counting</em>
+    </h2>
+    <div class="flv__introcopy">
+      <p>
+        Four families, from the classics you grew up with to the Indian sweets we grew up on, baked
+        into cake. Ask about eggless, gluten-free and sugar-free versions of any of them.
+      </p>
+      <p class="flv__hintline" aria-hidden="true"><span class="flv__hintline-rule"></span>Keep scrolling to turn the pages</p>
+    </div>
+  </header>
+
+  <div class="flv__pin" data-flv-pin>
+    <div class="flv__track" data-flv-track>
+      {flavourFamilies.map((fam, i) => {
+        const photo = media.flavour[fam.id];
+        return (
+          <article
+            class={`flv__panel flv__panel--${fam.id}`}
+            data-flv-panel
+            aria-labelledby={`flv-${fam.id}-name`}
+          >
+            <div class="flv__arch-wrap" data-tilt>
+              <figure class="flv__arch" data-tilt-target>
+                {photo.ready ? (
+                  <img src={photo.src} alt={photo.alt} loading="lazy" decoding="async" width="614" height="768" />
+                ) : (
+                  <div class="flv__placeholder" role="img" aria-label={`${fam.name}: photo coming soon`}>
+                    <span class="flv__initial" aria-hidden="true">{fam.name.charAt(0)}</span>
+                    <span class="flv__soon" aria-hidden="true">Photo coming soon</span>
+                  </div>
+                )}
+                <span class="flv__sheen" aria-hidden="true"></span>
+              </figure>
+              {fam.id === 'fusion' && (
+                <svg class="flv__seal" viewBox="0 0 120 120" aria-hidden="true">
+                  <defs><path id="flv-seal-path" d="M60 60m-45 0a45 45 0 1 1 90 0a45 45 0 1 1-90 0" /></defs>
+                  <circle cx="60" cy="60" r="58" fill="var(--raspberry)" />
+                  <circle cx="60" cy="60" r="53" fill="none" stroke="var(--kesar)" stroke-width=".8" />
+                  <text><textPath href="#flv-seal-path" textLength="282">House speciality · Indian fusion ·</textPath></text>
+                  <path d="M60 72 47.5 59.5a7.4 7.4 0 0 1 12.5-8.7 7.4 7.4 0 0 1 12.5 8.7z" fill="var(--kesar)" />
+                </svg>
+              )}
+            </div>
+
+            <div class="flv__head">
+              <p class="flv__meta">
+                <span class="flv__num">No. {i + 1}</span>
+                <span class="flv__metarule" aria-hidden="true"></span>
+                <span>{cap(words(fam.flavours.length))} flavours</span>
+              </p>
+              <h3 id={`flv-${fam.id}-name`} class="flv__name">
+                {nameParts(fam.name).map((w) => (
+                  <span class="flv__w"><span class:list={['flv__wi', { 'flv__amp': w === '&' }]}>{w}</span></span>
+                ))}
+              </h3>
+              <p class="flv__tagline">{fam.tagline}</p>
+            </div>
+
+            <ul class="flv__list" role="list">
+              {fam.flavours.map((fl) => <li class="flv__item"><span class="flv__word">{fl}</span></li>)}
+            </ul>
+
+            {fam.id === 'fusion' && (
+              <div class="flv__ornament" aria-hidden="true">
+                <svg viewBox="0 0 400 400" class="flv__jalebi">
+                  <path d={jalebi} class="flv__jalebi-syrup" pathLength="1" />
+                  <path d={jalebi} class="flv__jalebi-body" pathLength="1" />
+                  <path d={jalebi} class="flv__jalebi-gloss" pathLength="1" />
+                  <g class="flv__jalebi-bits">
+                    <path d="M92 86l10-4 2 6-10 3z" fill="var(--pistachio)" />
+                    <path d="M318 112l9 3-3 7-9-3z" fill="var(--pistachio)" />
+                    <path d="M300 318l7-7 5 5-7 7z" fill="var(--sage-deep)" opacity=".7" />
+                    <ellipse cx="70" cy="300" rx="9" ry="5" fill="var(--rose)" transform="rotate(-30 70 300)" />
+                    <ellipse cx="346" cy="236" rx="8" ry="4.5" fill="var(--rose)" transform="rotate(40 346 236)" />
+                  </g>
+                </svg>
+                <p class="flv__ornament-cap">Piped and coiled like jalebi, the sweets from home, baked into cake.</p>
+              </div>
+            )}
+          </article>
+        );
+      })}
+    </div>
+
+    <nav class="flv__progress" aria-label="Flavour families" data-flv-progress>
+      <span class="flv__bar" aria-hidden="true"><span class="flv__bar-fill" data-flv-fill></span></span>
+      <ol role="list">
+        {flavourFamilies.map((fam, i) => (
+          <li><button type="button" data-flv-go={i}>{fam.name}</button></li>
+        ))}
+      </ol>
+    </nav>
+  </div>
+</section>
+
+<script>
+  import { gsap, ScrollTrigger, reduced, finePointer, lenis } from '../lib/motion';
+
+  const section = document.querySelector<HTMLElement>('#flavours');
+  if (section) initFlavours(section);
+
+  function initFlavours(section: HTMLElement) {
+    const pin = section.querySelector<HTMLElement>('[data-flv-pin]')!;
+    const track = section.querySelector<HTMLElement>('[data-flv-track]')!;
+    const panels = [...section.querySelectorAll<HTMLElement>('[data-flv-panel]')];
+    const buttons = [...section.querySelectorAll<HTMLButtonElement>('[data-flv-go]')];
+    const fill = section.querySelector<HTMLElement>('[data-flv-fill]')!;
+    const jalebi = section.querySelectorAll<SVGPathElement>('.flv__jalebi path');
+
+    // Arch frames lean toward the cursor (fine pointers only).
+    if (finePointer && !reduced) {
+      section.querySelectorAll<HTMLElement>('[data-tilt]').forEach((wrap) => {
+        const target = wrap.querySelector<HTMLElement>('[data-tilt-target]')!;
+        const panel = wrap.closest<HTMLElement>('[data-flv-panel]')!;
+        gsap.set(target, { transformPerspective: 900 });
+        const rx = gsap.quickTo(target, 'rotationX', { duration: 0.8, ease: 'power3' });
+        const ry = gsap.quickTo(target, 'rotationY', { duration: 0.8, ease: 'power3' });
+        panel.addEventListener('pointermove', (e) => {
+          const r = target.getBoundingClientRect();
+          const nx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / (window.innerWidth / 2)));
+          const ny = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / (window.innerHeight / 2)));
+          ry(nx * 9);
+          rx(-ny * 7);
+          target.style.setProperty('--mx', `${50 + nx * 40}%`);
+          target.style.setProperty('--my', `${50 + ny * 40}%`);
+        });
+        panel.addEventListener('pointerleave', () => { rx(0); ry(0); });
+      });
+    }
+
+    if (reduced) return; // Everything is already laid out and visible.
+
+    const reveal = (panel: HTMLElement) => {
+      const tl = gsap.timeline({ paused: true, defaults: { ease: 'expo.out' } });
+      const add = (sel: string, vars: gsap.TweenVars, at: number) => {
+        const els = panel.querySelectorAll(sel);
+        if (els.length) tl.from(els, vars, at);
+      };
+      add('.flv__arch', { clipPath: 'inset(100% 0% 0% 0% round 999px 999px 0px 0px)', duration: 1.3, ease: 'expo.inOut' }, 0);
+      add('.flv__wi', { yPercent: 110, duration: 1.2, stagger: 0.06 }, 0);
+      add('.flv__meta, .flv__tagline', { opacity: 0, y: 14, duration: 0.9, stagger: 0.08 }, 0.15);
+      add('.flv__item', { opacity: 0, y: 18, duration: 0.9, stagger: 0.022 }, 0.25);
+      add('.flv__seal', { scale: 0, rotation: -90, duration: 1.1 }, 0.6);
+      return tl;
+    };
+
+    const mm = gsap.matchMedia();
+
+    // Horizontal track only on landscape screens >= 760px; portrait tablets stack like phones
+    // (a portrait iPad is too narrow for photo + flavour list side by side).
+    mm.add('(min-width: 760px) and (min-aspect-ratio: 1/1)', () => {
+      section.classList.add('is-track');
+      const dist = () => Math.max(0, track.scrollWidth - window.innerWidth);
+
+      const tween = gsap.to(track, {
+        x: () => -dist(),
+        ease: 'none',
+        scrollTrigger: {
+          trigger: pin,
+          start: 'top top',
+          end: () => `+=${dist()}`,
+          pin: true,
+          scrub: 0.7,
+          anticipatePin: 1,
+          invalidateOnRefresh: true,
+          onUpdate: (self) => progress(self.progress),
+          onRefresh: (self) => progress(self.progress),
+        },
+      });
+      const st = tween.scrollTrigger!;
+
+      function progress(p: number) {
+        const x = p * dist() + window.innerWidth * 0.5;
+        let active = 0;
+        panels.forEach((panel, i) => { if (panel.offsetLeft <= x) active = i; });
+        buttons.forEach((b, i) => (i === active ? b.setAttribute('aria-current', 'step') : b.removeAttribute('aria-current')));
+        fill.style.transform = `scaleX(${p.toFixed(4)})`;
+      }
+
+      buttons.forEach((b, i) => {
+        b.onclick = () => {
+          const d = dist() || 1;
+          const y = st.start + Math.min(1, panels[i].offsetLeft / d) * (st.end - st.start) + 2;
+          if (lenis) lenis.scrollTo(y, { duration: 1.4 });
+          else window.scrollTo({ top: y, behavior: 'smooth' });
+        };
+      });
+
+      panels.forEach((panel, i) => {
+        const tl = reveal(panel);
+        ScrollTrigger.create(
+          i === 0
+            ? { trigger: pin, start: 'top 65%', onEnter: () => tl.play() }
+            : { trigger: panel, containerAnimation: tween, start: 'left 72%', onEnter: () => tl.play() },
+        );
+      });
+
+      if (jalebi.length) {
+        gsap.fromTo(jalebi, { strokeDashoffset: 1 }, {
+          strokeDashoffset: 0,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: section.querySelector('.flv__ornament'),
+            containerAnimation: tween,
+            start: 'left 100%',
+            end: 'center 55%',
+            scrub: true,
+          },
+        });
+      }
+
+      return () => {
+        section.classList.remove('is-track');
+        buttons.forEach((b) => { b.onclick = null; });
+      };
+    });
+
+    mm.add('(max-width: 759px), (max-aspect-ratio: 1/1)', () => {
+      panels.forEach((panel) => {
+        const tl = reveal(panel);
+        ScrollTrigger.create({ trigger: panel, start: 'top 78%', onEnter: () => tl.play() });
+      });
+      if (jalebi.length) {
+        gsap.fromTo(jalebi, { strokeDashoffset: 1 }, {
+          strokeDashoffset: 0,
+          ease: 'none',
+          scrollTrigger: { trigger: section.querySelector('.flv__panel--fusion'), start: 'top 85%', end: 'top 20%', scrub: true },
+        });
+      }
+    });
+
+    ScrollTrigger.refresh();
+  }
+</script>
+
+<style>
+  .flv {
+    position: relative;
+    background: var(--batter);
+  }
+
+  /* ---------- Intro ---------- */
+  .flv__intro {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: end;
+    gap: 1.5rem clamp(2rem, 6vw, 6rem);
+    padding-top: clamp(150px, 17vw, 240px);
+    padding-bottom: clamp(3.5rem, 7vw, 6rem);
+  }
+  .flv__kicker { grid-column: 1 / -1; margin: 0; }
+  .flv__title {
+    grid-column: 1 / -1;
+    font-size: clamp(3.2rem, 8.4vw, 8.4rem);
+    line-height: .92;
+    letter-spacing: -0.035em;
+  }
+  .flv__title em { font-weight: 400; color: var(--raspberry); padding-left: .9em; }
+  .flv__introcopy { grid-column: 2; margin-top: clamp(.5rem, 2vw, 2rem); }
+  .flv__introcopy p { color: var(--cocoa-soft); max-width: 44ch; }
+  .flv__hintline {
+    display: none;
+    align-items: center;
+    gap: .8rem;
+    margin: 1.6rem 0 0;
+    font-family: var(--font-display);
+    font-style: italic;
+    font-size: 1.05rem;
+    color: var(--gilt);
+  }
+  .flv__hintline-rule { width: 3rem; height: 1px; background: currentColor; }
+  .flv.is-track .flv__hintline { display: flex; }
+
+  /* ---------- Panels: base (stacked) ---------- */
+  .flv__panel {
+    --bg: var(--batter);
+    --accent: var(--gilt);
+    --hl: var(--raspberry);
+    --frame: var(--batter-deep);
+    position: relative;
+    background: var(--bg);
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-areas: 'head' 'arch' 'list';
+    gap: 2rem;
+    padding: clamp(4rem, 12vw, 6rem) var(--gutter);
+  }
+  .flv__panel--classic { border-top: 1px solid rgb(184 138 74 / .35); }
+  .flv__panel--fruity { --bg: var(--pistachio-soft); --accent: var(--sage-deep); --hl: var(--sage-deep); --frame: #D3DEC7; }
+  .flv__panel--premium { --bg: var(--rose-soft); --accent: var(--raspberry); --frame: #EEC6C0; }
+  .flv__panel--fusion { --bg: var(--kesar-soft); --accent: #B5742A; --frame: #F2D9A5; }
+
+  .flv__head { grid-area: head; }
+  .flv__arch-wrap { grid-area: arch; position: relative; justify-self: center; width: min(78vw, 340px); }
+  .flv__list { grid-area: list; }
+
+  .flv__meta {
+    display: flex;
+    align-items: center;
+    gap: .8rem;
+    margin: 0 0 1rem;
+    font-size: .95rem;
+    color: var(--cocoa-soft);
+  }
+  .flv__num { font-family: var(--font-display); font-style: italic; font-size: 1.1rem; color: var(--accent); }
+  .flv__metarule { width: 2.4rem; height: 1px; background: var(--accent); opacity: .6; }
+
+  .flv__name {
+    font-size: clamp(3rem, 6.2vw, 7.2rem);
+    line-height: .95;
+    letter-spacing: -0.035em;
+    font-weight: 500;
+  }
+  .flv__w { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: .08em; margin-bottom: -.08em; margin-right: .22em; }
+  .flv__w:last-child { margin-right: 0; }
+  .flv__wi { display: inline-block; }
+  .flv__amp { font-style: italic; font-weight: 400; color: var(--accent); }
+
+  .flv__tagline {
+    margin: 1rem 0 0;
+    font-family: var(--font-display);
+    font-style: italic;
+    font-size: var(--step-1);
+    line-height: 1.3;
+    color: var(--accent);
+  }
+
+  /* Flowing menu text */
+  .flv__list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-width: 46rem;
+    font-family: var(--font-display);
+    font-size: clamp(1.18rem, 1.5vw, 1.55rem);
+    line-height: 1.62;
+  }
+  .flv__item { display: inline-block; }
+  .flv__item:not(:last-child)::after {
+    content: '';
+    display: inline-block;
+    width: .4em;
+    height: .36em;
+    margin: 0 .55em 0 .6em;
+    vertical-align: .12em;
+    background: var(--accent);
+    opacity: .75;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 9'%3E%3Cpath d='M5 9 .7 4.6A2.6 2.6 0 0 1 5 1.3a2.6 2.6 0 0 1 4.3 3.3z'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 9'%3E%3Cpath d='M5 9 .7 4.6A2.6 2.6 0 0 1 5 1.3a2.6 2.6 0 0 1 4.3 3.3z'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+  .flv__word { position: relative; display: inline-block; transition: color var(--dur-ui) ease; }
+  .flv__word::after {
+    content: '';
+    position: absolute;
+    left: -2%; right: -2%;
+    bottom: -.12em;
+    height: .32em;
+    background: var(--hl);
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10' preserveAspectRatio='none'%3E%3Cpath d='M2 7C20 2 34 9 52 5S86 1 100 5s14 1 18-2' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10' preserveAspectRatio='none'%3E%3Cpath d='M2 7C20 2 34 9 52 5S86 1 100 5s14 1 18-2' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+    transition: transform .45s var(--ease-out);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .flv__word:hover { color: var(--hl); }
+    .flv__word:hover::after { transform: scaleX(1); }
+  }
+
+  /* Arch frame: a cake-shop window */
+  .flv__arch {
+    --mx: 50%;
+    --my: 30%;
+    position: relative;
+    margin: 0;
+    aspect-ratio: 4 / 5;
+    border-radius: 999px 999px 18px 18px;
+    overflow: hidden;
+    background: var(--frame);
+    box-shadow:
+      0 0 0 1.5px var(--gilt),
+      0 0 0 9px var(--bg),
+      0 0 0 10px rgb(184 138 74 / .45),
+      0 40px 60px -36px rgb(46 26 22 / .4);
+    will-change: transform;
+  }
+  .flv__arch img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 28%; }
+  .flv__placeholder {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background:
+      radial-gradient(70% 55% at 50% 30%, rgb(255 255 255 / .75), transparent 70%),
+      radial-gradient(120% 70% at 50% 110%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%),
+      var(--frame);
+  }
+  .flv__placeholder::before {
+    content: '';
+    position: absolute;
+    inset: 7%;
+    border: 1px solid rgb(184 138 74 / .55);
+    border-radius: 999px 999px 10px 10px;
+  }
+  .flv__initial {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-weight: 400;
+    font-size: clamp(9rem, 15vw, 15rem);
+    line-height: 1;
+    color: var(--accent);
+    opacity: .85;
+    transform: translateY(-4%);
+  }
+  .flv__soon {
+    position: absolute;
+    bottom: 11%;
+    left: 0; right: 0;
+    text-align: center;
+    font-family: var(--font-display);
+    font-style: italic;
+    font-size: .95rem;
+    color: var(--cocoa-soft);
+    opacity: .75;
+  }
+  .flv__sheen {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(45% 35% at var(--mx) var(--my), rgb(255 255 255 / .35), transparent 70%);
+    mix-blend-mode: soft-light;
+  }
+
+  .flv__seal {
+    position: absolute;
+    width: clamp(92px, 9vw, 128px);
+    left: -12%;
+    top: 6%;
+    transform-origin: 50% 50%;
+    filter: drop-shadow(0 10px 14px rgb(46 26 22 / .2));
+  }
+  .flv__seal text {
+    font-family: var(--font-display);
+    font-style: italic;
+    font-size: 12.5px;
+    fill: var(--batter);
+    letter-spacing: .02em;
+  }
+  .flv__seal :is(circle, text) { transform-origin: 60px 60px; }
+  .flv__seal text { animation: flv-spin 22s linear infinite; }
+  @keyframes flv-spin { to { transform: rotate(360deg); } }
+
+  /* Jalebi ornament */
+  .flv__ornament { position: absolute; right: -12vw; top: 1.5rem; width: 46vw; max-width: 220px; pointer-events: none; }
+  .flv__jalebi { width: 100%; height: auto; overflow: visible; }
+  .flv__jalebi path { fill: none; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 1; }
+  .flv__jalebi-syrup { stroke: #E9A94A; stroke-width: 30; opacity: .22; }
+  .flv__jalebi-body { stroke: #E39A35; stroke-width: 19; }
+  .flv__jalebi-gloss { stroke: #F9DA9C; stroke-width: 3.5; transform: translate(-3px, -3px); opacity: .8; }
+  .flv__ornament-cap { display: none; }
+  .flv__panel--fusion { overflow: hidden; }
+
+  /* ---------- Progress (only while pinned) ---------- */
+  .flv__progress { display: none; }
+
+  /* ---------- Desktop horizontal track ---------- */
+  .flv.is-track .flv__pin {
+    position: relative;
+    height: 100vh;
+    height: 100svh;
+    overflow: hidden;
+  }
+  .flv.is-track .flv__track {
+    display: flex;
+    width: max-content;
+    height: 100%;
+    will-change: transform;
+  }
+  .flv.is-track .flv__panel {
+    flex: 0 0 auto;
+    width: 100vw;
+    height: 100%;
+    border-top: 0;
+    grid-template-columns: minmax(0, .82fr) minmax(0, 1.3fr);
+    grid-template-rows: auto auto;
+    grid-template-areas: 'arch head' 'arch list';
+    align-content: center;
+    column-gap: clamp(3rem, 6vw, 7rem);
+    row-gap: clamp(1.4rem, 2.6vh, 2.2rem);
+    padding: 104px clamp(3rem, 7vw, 8rem) 110px;
+  }
+  .flv.is-track .flv__arch-wrap {
+    width: auto;
+    height: min(62vh, 600px);
+    aspect-ratio: 4 / 5;
+    align-self: center;
+  }
+  .flv.is-track .flv__arch { height: 100%; }
+  .flv.is-track .flv__head { align-self: end; }
+  .flv.is-track .flv__list { align-self: start; }
+
+  /* Featured: Indian Fusion is wider, with the jalebi as its own column */
+  /* The jalebi gets its own lead-in column, so the final frame matches the other panels. */
+  .flv.is-track .flv__panel--fusion {
+    width: 134vw;
+    grid-template-columns: 34vw minmax(0, .82fr) minmax(0, 1.3fr);
+    grid-template-areas: 'orn arch head' 'orn arch list';
+    padding-left: 0;
+  }
+  .flv.is-track .flv__panel--fusion .flv__arch-wrap { height: min(68vh, 660px); }
+  .flv.is-track .flv__ornament {
+    grid-area: orn;
+    position: relative;
+    right: auto; top: auto;
+    width: 64%;
+    max-width: 26rem;
+    align-self: center;
+    justify-self: center;
+  }
+  .flv.is-track .flv__ornament-cap {
+    display: block;
+    margin: 1.4rem auto 0;
+    max-width: 22ch;
+    text-align: center;
+    font-family: var(--font-display);
+    font-style: italic;
+    font-size: 1.15rem;
+    line-height: 1.4;
+    color: #8A5A1F;
+  }
+
+  .flv.is-track .flv__progress {
+    display: flex;
+    flex-direction: column;
+    gap: .7rem;
+    position: absolute;
+    left: 50%;
+    bottom: 26px;
+    transform: translateX(-50%);
+    z-index: 3;
+    width: min(760px, calc(100vw - 6rem));
+  }
+  .flv__bar { position: relative; height: 1px; background: rgb(46 26 22 / .14); }
+  .flv__bar-fill {
+    position: absolute; inset: 0;
+    background: var(--gilt);
+    transform: scaleX(0);
+    transform-origin: 0 50%;
+  }
+  .flv__progress ol {
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+  .flv__progress button {
+    appearance: none;
+    background: none;
+    border: 0;
+    padding: .2rem .1rem;
+    font-family: var(--font-display);
+    font-style: italic;
+    font-size: 1rem;
+    color: rgb(46 26 22 / .5);
+    cursor: pointer;
+    transition: color var(--dur-ui) ease;
+  }
+  .flv__progress button:hover { color: var(--cocoa); }
+  .flv__progress button[aria-current] { color: var(--raspberry); }
+
+  @media (max-width: 1100px) {
+    .flv.is-track .flv__panel { padding-inline: clamp(2.5rem, 5vw, 4rem); }
+    .flv.is-track .flv__arch-wrap { height: min(52vh, 520px); }
+  }
+  @media (max-height: 760px) {
+    .flv.is-track .flv__name { font-size: clamp(2.8rem, 5.2vw, 5.6rem); }
+    .flv.is-track .flv__list { font-size: clamp(1.05rem, 1.3vw, 1.35rem); line-height: 1.55; }
+  }
+
+  /* Reduced motion on wide screens: stacked panels keep the side-by-side layout */
+  @media (min-width: 760px) {
+    .flv:not(.is-track) .flv__panel {
+      grid-template-columns: minmax(0, .8fr) minmax(0, 1.3fr);
+      grid-template-areas: 'arch head' 'arch list';
+      align-content: center;
+      column-gap: clamp(3rem, 6vw, 7rem);
+      padding: clamp(5rem, 9vw, 8rem) clamp(2.5rem, 7vw, 8rem);
+    }
+    .flv:not(.is-track) .flv__arch-wrap { width: 100%; max-width: 420px; align-self: center; }
+    .flv:not(.is-track) .flv__head { align-self: end; }
+  }
+
+  @media (max-width: 759px) {
+    .flv__intro { grid-template-columns: 1fr; }
+    .flv__name { font-size: clamp(2.9rem, 13vw, 4.2rem); }
+    .flv__panel--fusion .flv__head { padding-right: 34vw; }
+    .flv__seal { left: auto; right: -6%; }
+  }
+</style>

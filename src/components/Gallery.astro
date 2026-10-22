@@ -1,0 +1,267 @@
+---
+// "Recent creations": the bakery's real cakes on a chocolate backdrop.
+// Desktop: the photos start as a stack and are dealt into a fan as you scroll (pinned),
+// a warm spotlight follows the cursor, and each photo tilts toward it.
+// Click a photo for a larger view with "Order something like this", which prefills the order form.
+// Mobile / reduced motion: a swipeable row, no pin.
+import Drip from './Drip.astro';
+import { creations } from '../data/gallery';
+---
+<section id="gallery" class="gal" data-gallery data-cursor-light>
+  <Drip color="var(--kesar-soft)" />
+  <div class="gal__spot" aria-hidden="true"></div>
+
+  <div class="gal__pin" data-gal-pin>
+    <header class="gal__head container">
+      <p class="label gal__label">From our kitchen</p>
+      <h2 class="gal__title">Made for real <em>celebrations</em></h2>
+      <p class="gal__intro">A few recent cakes, each one designed with the person who ordered it. Tap any cake to see it up close.</p>
+    </header>
+
+    <ul class="gal__deck" data-gal-deck>
+      {creations.map((c, i) => (
+        <li class="gal__card" data-gal-card style={`--i:${i}`}>
+          <button class="gal__btn" type="button" data-gal-open={i} data-cursor="View" aria-label={`View ${c.title}`}>
+            <span class="gal__frame">
+              <img src={c.src} alt={c.alt} width={c.width} height={c.height} loading="lazy" decoding="async" />
+              <span class="gal__sheen" aria-hidden="true"></span>
+            </span>
+            <span class="gal__cap">{c.title}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  </div>
+
+  <dialog class="gal__dialog" data-gal-dialog aria-labelledby="gal-d-title">
+    <div class="gal__dwrap">
+      <img class="gal__dimg" data-gal-dimg alt="" />
+      <div class="gal__dtext">
+        <p class="label">Recent creation</p>
+        <h3 id="gal-d-title" data-gal-dtitle></h3>
+        <p data-gal-dcap></p>
+        <div class="gal__dactions">
+          <button class="btn" type="button" data-gal-order>Order something like this</button>
+          <button class="btn btn--ghost" type="button" data-gal-close>Close</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+</section>
+
+<script>
+  import { gsap, ScrollTrigger, reduced, finePointer, lenis, scrollToTarget } from '../lib/motion';
+  import { creations } from '../data/gallery';
+
+  const root = document.querySelector<HTMLElement>('[data-gallery]')!;
+  const cards = [...root.querySelectorAll<HTMLElement>('[data-gal-card]')];
+  const n = cards.length;
+
+  // Fan positions (relative to centre), as fractions of the deck width.
+  const fan = cards.map((_, i) => {
+    const t = i - (n - 1) / 2;
+    return { x: t * 0.19, y: Math.abs(t) * 0.05, r: t * 4.5 };
+  });
+
+  const mm = gsap.matchMedia();
+  mm.add('(min-width: 900px) and (prefers-reduced-motion: no-preference)', () => {
+    root.classList.add('is-fan');
+    const deck = root.querySelector<HTMLElement>('[data-gal-deck]')!;
+    // Spread is based on the usable width so the outer cards never touch the screen edge.
+    const spread = () => Math.min(deck.offsetWidth, window.innerWidth - 120, 1280);
+    const caps = cards.map((c) => c.querySelector('.gal__cap'));
+    const tl = gsap.timeline({
+      scrollTrigger: {
+        trigger: root.querySelector('[data-gal-pin]'),
+        start: 'top top',
+        end: '+=120%',
+        pin: true,
+        scrub: 0.8,
+        invalidateOnRefresh: true,
+      },
+    });
+    cards.forEach((card, i) => {
+      // Start as a slightly messy stack in the middle, dealt out one after another.
+      gsap.set(card, { xPercent: -50, yPercent: -50, x: 0, y: 60, rotation: (i % 2 ? 1 : -1) * (3 + i * 2), scale: 0.92 });
+      tl.to(card, {
+        x: () => fan[i].x * spread(),
+        y: () => fan[i].y * spread(),
+        rotation: fan[i].r,
+        scale: 1,
+        duration: 1,
+        ease: 'power3.out',
+      }, i * 0.18);
+      // Captions only appear once a card has been dealt, so the stack stays clean.
+      tl.fromTo(caps[i], { opacity: 0 }, { opacity: 1, duration: 0.4 }, i * 0.18 + 0.6);
+    });
+    tl.from('.gal__head > *', { y: 40, opacity: 0, stagger: 0.08, duration: 0.6 }, 0);
+    return () => root.classList.remove('is-fan');
+  });
+
+  // Warm spotlight + tilt toward the cursor
+  if (finePointer && !reduced) {
+    const spot = root.querySelector<HTMLElement>('.gal__spot')!;
+    root.addEventListener('pointermove', (e) => {
+      const r = root.getBoundingClientRect();
+      spot.style.setProperty('--mx', `${e.clientX - r.left}px`);
+      spot.style.setProperty('--my', `${e.clientY - r.top}px`);
+    });
+    cards.forEach((card) => {
+      const frame = card.querySelector<HTMLElement>('.gal__frame')!;
+      const rx = gsap.quickTo(frame, 'rotationX', { duration: 0.5, ease: 'power3' });
+      const ry = gsap.quickTo(frame, 'rotationY', { duration: 0.5, ease: 'power3' });
+      card.addEventListener('pointermove', (e) => {
+        const b = frame.getBoundingClientRect();
+        const px = (e.clientX - b.left) / b.width - 0.5;
+        const py = (e.clientY - b.top) / b.height - 0.5;
+        ry(px * 14); rx(-py * 14);
+        frame.style.setProperty('--sx', `${(px + 0.5) * 100}%`);
+        frame.style.setProperty('--sy', `${(py + 0.5) * 100}%`);
+      });
+      card.addEventListener('pointerleave', () => { rx(0); ry(0); });
+    });
+  }
+
+  // Lightbox
+  const dialog = root.querySelector<HTMLDialogElement>('[data-gal-dialog]')!;
+  const dImg = root.querySelector<HTMLImageElement>('[data-gal-dimg]')!;
+  const dTitle = root.querySelector<HTMLElement>('[data-gal-dtitle]')!;
+  const dCap = root.querySelector<HTMLElement>('[data-gal-dcap]')!;
+  let current = 0;
+
+  root.querySelectorAll<HTMLButtonElement>('[data-gal-open]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      current = Number(btn.dataset.galOpen);
+      const c = creations[current];
+      dImg.src = c.src; dImg.alt = c.alt;
+      dImg.width = c.width; dImg.height = c.height;
+      dTitle.textContent = c.title;
+      dCap.textContent = c.caption;
+      lenis?.stop();
+      dialog.showModal();
+      if (!reduced) gsap.fromTo(dialog.querySelector('.gal__dwrap'), { y: 30, opacity: 0, scale: 0.97 }, { y: 0, opacity: 1, scale: 1, duration: 0.6, ease: 'expo.out' });
+    });
+  });
+
+  const close = () => dialog.close();
+  dialog.addEventListener('close', () => lenis?.start());
+  root.querySelector('[data-gal-close]')!.addEventListener('click', close);
+  // Click on the backdrop closes it
+  dialog.addEventListener('click', (e) => { if (e.target === dialog) close(); });
+
+  root.querySelector('[data-gal-order]')!.addEventListener('click', () => {
+    const c = creations[current];
+    const desc = document.querySelector<HTMLTextAreaElement>('#o-desc');
+    if (desc) {
+      const line = `Inspired by your "${c.title}" cake.`;
+      if (!desc.value.includes(line)) desc.value = desc.value ? `${line}\n${desc.value}` : line;
+      desc.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    close();
+    scrollToTarget('#order');
+  });
+
+  ScrollTrigger.refresh();
+</script>
+
+<style>
+  .gal {
+    position: relative;
+    isolation: isolate;
+    background: var(--cocoa);
+    color: var(--batter);
+    padding-top: clamp(90px, 12vw, 170px);
+    overflow: hidden;
+  }
+
+  .gal__spot {
+    position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    --mx: 50%; --my: 40%;
+    background:
+      radial-gradient(520px circle at var(--mx) var(--my), rgb(239 207 143 / .16), transparent 70%),
+      radial-gradient(60% 50% at 50% 70%, rgb(156 61 78 / .18), transparent 70%);
+    transition: background .2s;
+  }
+
+  .gal__pin { display: flex; flex-direction: column; padding-bottom: clamp(60px, 8vw, 110px); }
+
+  .gal__head { display: grid; grid-template-columns: 1fr minmax(0, 30ch); gap: 1rem 3rem; align-items: end; }
+  .gal__label { color: var(--rose); margin: 0; grid-column: 1 / -1; }
+  .gal__title { font-size: var(--step-5); color: var(--batter); }
+  .gal__title em { font-style: italic; color: var(--rose); }
+  .gal__intro { margin: 0; color: rgb(251 243 234 / .78); font-size: 1rem; }
+
+  /* Default (mobile / reduced motion): a swipeable row */
+  .gal__deck {
+    list-style: none; margin: clamp(2rem, 5vw, 3.5rem) 0 0; padding: 0 var(--gutter) 1rem;
+    display: flex; gap: 1.25rem;
+    overflow-x: auto; scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+  .gal__deck::-webkit-scrollbar { display: none; }
+  .gal__card { flex: 0 0 min(72vw, 320px); scroll-snap-align: center; }
+
+  /* Desktop fan */
+  .gal.is-fan .gal__pin { min-height: 100svh; }
+  .gal.is-fan .gal__deck {
+    position: relative; flex: 1; overflow: visible;
+    margin-top: 1rem; padding: 0;
+    width: min(100%, 1400px); margin-inline: auto;
+    min-height: 470px;
+  }
+  .gal.is-fan .gal__card {
+    position: absolute; left: 50%; top: 50%;
+    width: clamp(190px, 15.5vw, 250px);
+    z-index: calc(10 - var(--i));
+  }
+  .gal.is-fan .gal__card:hover { z-index: 20; }
+
+  .gal__btn {
+    display: block; width: 100%; padding: 0; border: 0; background: none;
+    text-align: left; cursor: pointer; perspective: 900px;
+  }
+  .gal__frame {
+    position: relative; display: block;
+    border-radius: 18px; overflow: hidden;
+    aspect-ratio: 4 / 5;
+    box-shadow: 0 0 0 1px rgb(184 138 74 / .7), 0 0 0 7px var(--cocoa), 0 0 0 8px rgb(184 138 74 / .35),
+      0 30px 60px -20px rgb(0 0 0 / .65);
+    transform-style: preserve-3d;
+    transition: box-shadow .4s var(--ease-out), translate .5s var(--ease-out);
+  }
+  .gal__btn:hover .gal__frame, .gal__btn:focus-visible .gal__frame { translate: 0 -10px; }
+  .gal__frame img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 35%; }
+  .gal__sheen {
+    position: absolute; inset: 0; pointer-events: none; opacity: 0;
+    background: radial-gradient(circle at var(--sx, 50%) var(--sy, 30%), rgb(255 255 255 / .28), transparent 55%);
+    transition: opacity .3s;
+  }
+  .gal__btn:hover .gal__sheen { opacity: 1; }
+  .gal__cap {
+    display: block; margin-top: 1rem;
+    font-family: var(--font-display); font-style: italic; font-size: 1.15rem;
+    color: rgb(251 243 234 / .85);
+  }
+
+  /* Lightbox */
+  .gal__dialog {
+    width: min(92vw, 980px); max-height: 90svh;
+    padding: 0; border: 0; border-radius: 24px;
+    background: var(--batter); color: var(--cocoa);
+    box-shadow: 0 40px 120px -20px rgb(0 0 0 / .6);
+  }
+  .gal__dialog::backdrop { background: rgb(46 26 22 / .72); backdrop-filter: blur(6px); }
+  .gal__dwrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .gal__dimg { width: 100%; height: 100%; max-height: 90svh; object-fit: cover; }
+  .gal__dtext { padding: clamp(1.5rem, 4vw, 3rem); display: flex; flex-direction: column; justify-content: center; }
+  .gal__dtext h3 { font-size: var(--step-4); margin: .2em 0 .5em; }
+  .gal__dtext .label { margin: 0; }
+  .gal__dactions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1rem; }
+
+  @media (max-width: 760px) {
+    .gal__head { grid-template-columns: 1fr; }
+    .gal__dwrap { grid-template-columns: 1fr; }
+    .gal__dimg { max-height: 50svh; }
+    .gal__dialog { overflow-y: auto; }
+  }
+</style>

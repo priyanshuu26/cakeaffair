@@ -1,0 +1,297 @@
+---
+// Anatomy of a cake: a pinned section where the procedural cake (src/lib/cake/anatomyCake.ts)
+// comes apart into sponge, filling, frosting and finish as you scroll. Each step mirrors
+// a choice on the custom-cake order form. Phones get a sticky cake with steps scrolling below.
+import Drip from './Drip.astro';
+
+const steps = [
+  {
+    title: 'Sponge',
+    body: 'Start with the base. Choose any flavour from our menu, from vanilla bean to rasmalai. Eggless, gluten-free, vegan or sugar-free on request.',
+  },
+  {
+    title: 'Filling',
+    body: 'The good part between the layers: fresh fruit, chocolate ganache, Biscoff, pistachio or rasmalai cream.',
+  },
+  {
+    title: 'Frosting',
+    body: 'Whipped cream for something light, buttercream for clean edges and colour, or ganache for a deep, glossy finish.',
+  },
+  {
+    title: 'Finish',
+    body: 'Your theme, colours, topper and message. Round, square, heart, tiered or sheet. Tell us the shape and we will do the rest.',
+  },
+];
+---
+<section id="cake" class="anatomy" data-anatomy aria-labelledby="anatomy-title">
+  <Drip color="var(--batter)" />
+  <div class="anatomy__pin" data-anatomy-pin>
+    <div class="container anatomy__grid">
+      <div class="anatomy__intro">
+        <p class="label">Anatomy of a custom cake</p>
+        <h2 id="anatomy-title" class="anatomy__title">Built layer by layer, <em>your way.</em></h2>
+      </div>
+
+      <div class="anatomy__stage" aria-hidden="true">
+        <div class="anatomy__stills" data-anatomy-stills>
+          {[1, 2, 3, 4].map((n) => (
+            <img src={`/media/cake/anatomy-${n}.webp`} width="930" height="1163" alt="" loading="lazy" decoding="async" />
+          ))}
+        </div>
+        <canvas class="anatomy__canvas" data-anatomy-canvas></canvas>
+      </div>
+
+      <div class="anatomy__body">
+        <div class="anatomy__track" aria-hidden="true"><span class="anatomy__fill" data-anatomy-fill></span></div>
+        <ol class="anatomy__steps" data-anatomy-steps>
+          {steps.map((s, i) => (
+            <li class="anatomy__step" data-step={i}>
+              <span class="anatomy__num" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+              <div>
+                <h3 class="anatomy__step-title">{s.title}</h3>
+                <p class="anatomy__step-body">{s.body}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <a class="anatomy__link" href="#order">Start your cake on the order form</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { gsap, ScrollTrigger, reduced, scrollToTarget, lenis } from '../lib/motion';
+  import { liveCakeOK } from '../lib/cake/capability';
+
+  const section = document.querySelector<HTMLElement>('[data-anatomy]')!;
+  const pinEl = section.querySelector<HTMLElement>('[data-anatomy-pin]')!;
+  const canvas = section.querySelector<HTMLCanvasElement>('[data-anatomy-canvas]')!;
+  const stepsList = section.querySelector<HTMLElement>('[data-anatomy-steps]')!;
+  const stepEls = [...section.querySelectorAll<HTMLElement>('[data-step]')];
+  const fill = section.querySelector<HTMLElement>('[data-anatomy-fill]')!;
+  const link = section.querySelector<HTMLAnchorElement>('.anatomy__link')!;
+  // Pre-rendered stills (one per step) for devices without a real GPU.
+  const stills = [...section.querySelectorAll<HTMLImageElement>('[data-anatomy-stills] img')];
+
+  // Keep in sync with STEP_EDGES in src/lib/cake/anatomyCake.ts (not imported, to keep three.js lazy).
+  const EDGES = [0.22, 0.42, 0.62, 0.82];
+  const narrowMq = window.matchMedia('(max-width: 759px)');
+
+  link.addEventListener('click', (e) => {
+    if (!lenis) return;
+    e.preventDefault();
+    scrollToTarget('#order');
+  });
+
+  let cake: { setProgress: (p: number, instant?: boolean) => void } | null = null;
+  let progress = reduced ? 0.2 : 0;
+
+  function setActive(p: number) {
+    const idx = p < EDGES[0] - 0.04 ? -1 : EDGES.filter((e) => p >= e - 0.04).length - 1;
+    stepEls.forEach((el, i) => {
+      el.classList.toggle('is-active', i === idx);
+      el.classList.toggle('is-done', i < idx);
+    });
+    fill.style.transform = `scaleY(${Math.min(1, Math.max(0, (p - 0.18) / 0.72))})`;
+    stills.forEach((img, i) => img.classList.toggle('is-on', i === Math.max(0, idx)));
+  }
+
+  function update(p: number) {
+    progress = p;
+    setActive(p);
+    cake?.setProgress(p);
+  }
+
+  // Lazy-init the WebGL scene when the section gets close.
+  const io = new IntersectionObserver((entries) => {
+    if (!entries.some((e) => e.isIntersecting)) return;
+    io.disconnect();
+    if (!liveCakeOK()) { section.classList.add('is-still'); return; }
+    import('../lib/cake/anatomyCake').then(({ initAnatomyCake }) => {
+      try {
+        cake = initAnatomyCake(canvas, { reduced, narrow: narrowMq.matches });
+        cake.setProgress(progress, true);
+      } catch (err) {
+        console.warn('Cake could not start (WebGL unavailable?)', err);
+        section.classList.add('no-webgl', 'is-still');
+      }
+    });
+  }, { rootMargin: '600px 0px' });
+  io.observe(section);
+
+  if (reduced) {
+    section.classList.add('is-static');
+    setActive(0.5);
+    stepEls.forEach((el) => el.classList.add('is-active'));
+  } else {
+    const state = { p: 0 };
+    const mm = gsap.matchMedia();
+    mm.add('(min-width: 760px)', () => {
+      state.p = 0;
+      gsap.to(state, {
+        p: 1,
+        ease: 'none',
+        onUpdate: () => update(state.p),
+        scrollTrigger: {
+          trigger: pinEl,
+          start: 'top top',
+          end: '+=220%',
+          pin: true,
+          scrub: 0.6,
+          anticipatePin: 1,
+        },
+      });
+    });
+    mm.add('(max-width: 759px)', () => {
+      // Phones: the cake is sticky in the top half, so tie progress to where each step's
+      // top sits against a reading line in the visible lower half.
+      const read = () => {
+        const line = innerHeight * 0.66;
+        const tops = stepEls.map((el) => el.getBoundingClientRect());
+        if (tops[0].top > line) {
+          const k = 1 - (tops[0].top - line) / (innerHeight * 0.9);
+          return Math.max(0, k) * 0.2;
+        }
+        let i = 0;
+        while (i < tops.length - 1 && tops[i + 1].top <= line) i++;
+        const from = EDGES[i];
+        const to = i < 3 ? EDGES[i + 1] : 1;
+        const span = i < 3 ? tops[i + 1].top - tops[i].top : tops[i].height;
+        const f = Math.min(1, Math.max(0, (line - tops[i].top) / span));
+        return from + (to - from) * f;
+      };
+      ScrollTrigger.create({
+        trigger: section,
+        start: 'top bottom',
+        end: 'bottom top',
+        onUpdate: () => update(read()),
+        onRefresh: () => update(read()),
+      });
+    });
+    setActive(0);
+    ScrollTrigger.refresh();
+  }
+</script>
+
+<style>
+  .anatomy {
+    position: relative;
+    background: var(--batter-deep);
+    padding-top: clamp(60px, 9vw, 140px);
+  }
+  .anatomy__pin { min-height: 100vh; display: flex; align-items: center; }
+  .anatomy__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    grid-template-rows: auto auto;
+    align-content: center;
+    column-gap: clamp(2rem, 5vw, 5rem);
+    align-items: start;
+    padding-block: clamp(1.25rem, 3vh, 2.5rem);
+  }
+  .anatomy__intro { grid-column: 1; grid-row: 1; }
+  .anatomy__body { grid-column: 1; grid-row: 2; position: relative; padding-left: 1.6rem; margin-top: clamp(1.2rem, 3vh, 2.2rem); }
+  .anatomy__stage {
+    grid-column: 2; grid-row: 1 / span 2;
+    position: relative;
+    height: min(86vh, 860px);
+    align-self: center;
+  }
+  .anatomy__stage::before {
+    content: ''; position: absolute; inset: 8% 6%;
+    background: radial-gradient(closest-side, rgb(251 243 234 / .9), rgb(251 243 234 / 0));
+    z-index: 0;
+  }
+  .anatomy__canvas { position: relative; z-index: 1; width: 100%; height: 100%; display: block; }
+  .no-webgl .anatomy__canvas { display: none; }
+  .anatomy__stills { display: none; position: absolute; inset: 0; z-index: 1; }
+  .anatomy__stills img {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+    opacity: 0; transition: opacity .7s var(--ease-out);
+  }
+  .anatomy__stills img.is-on { opacity: 1; }
+  .is-still .anatomy__stills { display: block; }
+  .is-still .anatomy__canvas { display: none; }
+
+  .anatomy__title { font-size: clamp(2.6rem, 4.6vw, 4.2rem); margin-top: .2rem; max-width: 12ch; }
+  .anatomy__title em { font-style: italic; color: var(--raspberry); font-weight: 400; }
+
+  .anatomy__track {
+    position: absolute; left: 0; top: .5rem; bottom: 4.2rem; width: 1.5px;
+    background: rgb(184 138 74 / .28);
+  }
+  .anatomy__fill {
+    position: absolute; inset: 0;
+    background: var(--gilt);
+    transform-origin: 50% 0;
+    transform: scaleY(0);
+  }
+
+  .anatomy__steps { list-style: none; margin: 0; padding: 0; display: grid; gap: clamp(.7rem, 1.9vh, 1.3rem); }
+  .anatomy__step {
+    display: grid; grid-template-columns: 2.6rem 1fr; gap: .4rem;
+    opacity: .4;
+    transition: opacity .5s var(--ease-out), transform .5s var(--ease-out);
+  }
+  .anatomy__step.is-done { opacity: .58; }
+  .anatomy__step.is-active { opacity: 1; transform: translateX(.35rem); }
+  .anatomy__num {
+    font-family: var(--font-display); font-style: italic;
+    font-size: var(--step-1); line-height: 1.2;
+    color: var(--gilt);
+  }
+  .anatomy__step.is-active .anatomy__num { color: var(--raspberry); }
+  .anatomy__step-title { font-size: var(--step-3); line-height: 1.1; }
+  .anatomy__step-body { margin: .35rem 0 0; color: var(--cocoa-soft); font-size: 1.02rem; line-height: 1.55; max-width: 40ch; }
+
+  .anatomy__link {
+    display: inline-block; margin-top: clamp(.9rem, 2.4vh, 1.6rem);
+    font-family: var(--font-display); font-style: italic; font-size: var(--step-1);
+    color: var(--raspberry);
+    text-decoration-thickness: 1px;
+  }
+  .anatomy__link:hover { color: var(--raspberry-deep); }
+
+  @media (max-width: 1100px) and (min-width: 760px) {
+    .anatomy__grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .anatomy__step-body { font-size: .95rem; }
+  }
+
+  /* Short desktop windows: tighten the list so the pinned view fits. */
+  @media (min-width: 760px) and (max-height: 820px) {
+    .anatomy__title { font-size: var(--step-4); }
+    .anatomy__step-body { font-size: .92rem; }
+    .anatomy__step-title { font-size: var(--step-2); }
+  }
+
+  /* Phones: the cake sticks in the top half while the steps scroll beneath it. */
+  @media (max-width: 759px) {
+    .anatomy__pin { display: block; min-height: 0; }
+    .anatomy__grid { display: block; padding-bottom: 4rem; }
+    .anatomy__stage {
+      position: sticky; top: 0; z-index: 2;
+      height: 52svh;
+      margin-inline: calc(var(--gutter) * -1);
+      background: var(--batter-deep);
+    }
+    .anatomy__stage::before { inset: 4% 10%; }
+    .anatomy__stage::after {
+      content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 2.5rem;
+      background: linear-gradient(var(--batter-deep), rgb(243 228 211 / 0));
+      pointer-events: none;
+    }
+    .anatomy__body { margin-top: 0; padding-left: 1.2rem; }
+    .anatomy__track { bottom: 3.6rem; }
+    .anatomy__steps { gap: 0; }
+    .anatomy__step { min-height: 46svh; align-content: start; padding-top: 2.4rem; }
+    .anatomy__step:last-child { min-height: 30svh; }
+  }
+
+  /* Reduced motion: a static exploded view with every step readable. */
+  .is-static .anatomy__step { opacity: 1; transform: none; }
+  .is-static .anatomy__fill { transform: scaleY(1); }
+  @media (max-width: 759px) {
+    .is-static .anatomy__step { min-height: 0; }
+  }
+</style>

@@ -1,0 +1,34 @@
+---
+// Frosting-drip section edge. Put it as the first child of a `position: relative` section.
+// `color` is the colour of the section ABOVE (the frosting runs down into this one).
+// Drips lengthen as the section scrolls into view.
+interface Props { color: string; flip?: boolean }
+const { color, flip = false } = Astro.props;
+---
+<svg class:list={['drip', { 'drip--flip': flip }]} viewBox="0 0 1440 140" preserveAspectRatio="none" aria-hidden="true" data-drip>
+  <path
+    fill={color}
+    data-drip-path
+    d="M0 0H1440V34C1404 34 1398 58 1380 58C1362 58 1360 34 1328 34C1296 34 1292 96 1268 96C1244 96 1246 34 1204 34C1162 34 1160 70 1132 70C1104 70 1104 34 1060 34C1016 34 1012 118 984 118C956 118 958 34 912 34C866 34 864 62 840 62C816 62 818 34 776 34C734 34 730 88 706 88C682 88 682 34 640 34C598 34 594 128 566 128C538 128 540 34 494 34C448 34 448 66 424 66C400 66 400 34 356 34C312 34 308 100 284 100C260 100 262 34 218 34C174 34 172 56 150 56C128 56 128 34 86 34C44 34 40 84 18 84C8 84 4 60 0 52Z"
+  />
+</svg>
+
+<script>
+  import { gsap, ScrollTrigger, reduced } from '../lib/motion';
+  if (!reduced) {
+    document.querySelectorAll<SVGSVGElement>('[data-drip]:not([data-drip-bound])').forEach((svg) => {
+      svg.dataset.dripBound = '1';
+      const path = svg.querySelector('[data-drip-path]');
+      gsap.fromTo(path, { scaleY: 0.35, transformOrigin: '50% 0%' }, {
+        scaleY: 1,
+        ease: 'none',
+        scrollTrigger: { trigger: svg.parentElement, start: 'top bottom', end: 'top 35%', scrub: 0.6 },
+      });
+    });
+    ScrollTrigger.refresh();
+  }
+</script>
+
+<style>
+  .drip--flip { transform: scaleX(-1); }
+</style>

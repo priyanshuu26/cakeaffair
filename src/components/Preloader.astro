@@ -1,0 +1,94 @@
+---
+import { site } from '../data/site';
+const word = [site.brand.first, site.brand.join, site.brand.second].filter(Boolean).join(' ');
+// "Dough rising" preloader: the wordmark fills from the bottom like batter rising in a tin.
+// Skipped on repeat visits in the same tab and under reduced motion.
+---
+<div class="preloader" data-preloader aria-hidden="true">
+  <div class="preloader__mark">
+    <span class="preloader__word preloader__word--outline">{word}</span>
+    <span class="preloader__word preloader__word--fill" data-preloader-fill>{word}</span>
+  </div>
+  <p class="preloader__count"><span data-preloader-count>0</span>%</p>
+</div>
+
+<script>
+  import { gsap, reduced, lockScroll, markIntroDone } from '../lib/motion';
+
+  const el = document.querySelector<HTMLElement>('[data-preloader]')!;
+  let seen = false;
+  try { seen = sessionStorage.getItem('rb-intro') === '1'; } catch {}
+
+  if (reduced || seen) {
+    el.remove();
+    markIntroDone();
+  } else {
+    lockScroll(true);
+    const fill = el.querySelector('[data-preloader-fill]');
+    const count = el.querySelector('[data-preloader-count]')!;
+    const state = { p: 0 };
+    // Rise to ~80% on a timer, then finish once fonts and the window have loaded.
+    const rise = gsap.to(state, {
+      p: 82, duration: 1.1, ease: 'power2.out',
+      onUpdate: () => {
+        count.textContent = String(Math.round(state.p));
+        gsap.set(fill, { clipPath: `inset(${100 - state.p}% 0 0 0)` });
+      },
+    });
+    const loaded = new Promise<void>((res) => {
+      if (document.readyState === 'complete') res();
+      else window.addEventListener('load', () => res(), { once: true });
+    });
+    Promise.all([loaded, document.fonts.ready, rise.then()]).then(() => {
+      gsap.timeline({
+        onComplete: () => {
+          el.remove();
+          lockScroll(false);
+          try { sessionStorage.setItem('rb-intro', '1'); } catch {}
+        },
+      })
+        .to(state, {
+          p: 100, duration: 0.35, ease: 'power1.inOut',
+          onUpdate: () => {
+            count.textContent = String(Math.round(state.p));
+            gsap.set(fill, { clipPath: `inset(${100 - state.p}% 0 0 0)` });
+          },
+        })
+        .to('.preloader__mark, .preloader__count', { yPercent: -40, opacity: 0, duration: 0.6, ease: 'power3.in' }, '+=0.1')
+        .to(el, { clipPath: 'inset(0 0 100% 0)', duration: 0.9, ease: 'expo.inOut' }, '-=0.25')
+        .add(() => markIntroDone(), '-=0.55');
+    });
+  }
+</script>
+
+<style>
+  .preloader {
+    position: fixed; inset: 0; z-index: 180;
+    display: grid; place-items: center; align-content: center; gap: 1.2rem;
+    background: var(--rose-soft);
+    clip-path: inset(0 0 0 0);
+  }
+  .preloader__mark { position: relative; }
+  .preloader__word {
+    display: block;
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: clamp(3rem, 12vw, 9rem);
+    line-height: 1;
+    letter-spacing: -0.03em;
+    white-space: nowrap;
+  }
+  .preloader__word--outline { color: transparent; -webkit-text-stroke: 1.5px var(--raspberry); }
+  .preloader__word--fill {
+    position: absolute; inset: 0;
+    color: var(--raspberry);
+    clip-path: inset(100% 0 0 0);
+  }
+  .preloader__count {
+    margin: 0;
+    font-family: var(--font-display); font-style: italic;
+    font-size: var(--step-1);
+    color: var(--cocoa-soft);
+    font-variant-numeric: tabular-nums;
+  }
+</style>

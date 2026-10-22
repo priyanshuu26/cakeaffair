@@ -1,0 +1,229 @@
+---
+// Hero: the brand words (site.brand) set around a procedural Three.js cake (src/lib/cake/heroCake.ts).
+// Layering: the first word sits behind the cake canvas, the second in front of it, so the cake
+// overlaps the type. The H1 is real HTML text (it is the LCP element).
+import { media, site } from '../data/site';
+---
+<section id="top" class="hero" data-hero>
+  <div class="hero__bg" aria-hidden="true">
+    {media.heroLoop.ready ? (
+      <video class="hero__video" autoplay muted loop playsinline preload="metadata" poster={media.heroLoop.poster} data-hero-video>
+        <source src={media.heroLoop.webm} type="video/webm" />
+        <source src={media.heroLoop.mp4} type="video/mp4" />
+      </video>
+    ) : null}
+    <div class="hero__glow"></div>
+  </div>
+
+  <h1 class="hero__title">
+    <span class="hero__word hero__word--rise"><span class="hero__mask"><span class="hero__line" data-hero-line>{site.brand.first}</span></span></span>
+    {site.brand.join && <span class="hero__word hero__word--amp"><span class="hero__mask"><span class="hero__line" data-hero-line>{site.brand.join}</span></span></span>}
+    <span class="hero__word hero__word--bake"><span class="hero__mask"><span class="hero__line" data-hero-line>{site.brand.second}</span></span></span>
+  </h1>
+
+  <div class="hero__stage" data-hero-stage aria-hidden="true">
+    <picture class="hero__still" data-hero-still>
+      <source media="(max-width: 759px)" srcset="/media/cake/hero-mob.webp" width="632" height="734" />
+      <img src="/media/cake/hero-desk.webp" width="1125" height="1242" alt="" decoding="async" />
+    </picture>
+    <canvas class="hero__canvas" data-hero-canvas></canvas>
+  </div>
+
+  <p class="hero__script script" data-hero-fade aria-hidden="true">Baked with love</p>
+
+  <div class="hero__copy">
+    <p class="hero__sub" data-hero-fade>
+      Custom cakes and party treats, made to order. Eggless, gluten-free and sugar-free on request.
+    </p>
+    <div class="hero__ctas" data-hero-fade>
+      <a class="btn" href="#order" data-magnetic>Start a custom cake</a>
+      <a class="btn btn--ghost" href="#flavours">See the flavours</a>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { gsap, reduced, finePointer, onIntroDone, scrollToTarget, lenis } from '../lib/motion';
+  import { liveCakeOK } from '../lib/cake/capability';
+
+  const hero = document.querySelector<HTMLElement>('[data-hero]')!;
+  const lines = hero.querySelectorAll<HTMLElement>('[data-hero-line]');
+
+  // Background loop: still poster under reduced motion; pause while the hero is off-screen.
+  const video = hero.querySelector<HTMLVideoElement>('[data-hero-video]');
+  if (video) {
+    if (reduced) { video.removeAttribute('autoplay'); video.pause(); }
+    else new IntersectionObserver(([e]) => { e.isIntersecting ? video.play().catch(() => {}) : video.pause(); }).observe(hero);
+  }
+  const fades = hero.querySelectorAll<HTMLElement>('[data-hero-fade]');
+  const canvas = hero.querySelector<HTMLCanvasElement>('[data-hero-canvas]')!;
+
+  // Smooth-scroll the in-page CTAs when Lenis is active.
+  hero.querySelectorAll<HTMLAnchorElement>('.hero__ctas a[href^="#"]').forEach((a) => {
+    a.addEventListener('click', (e) => {
+      if (!lenis) return;
+      e.preventDefault();
+      scrollToTarget(a.getAttribute('href')!);
+    });
+  });
+
+  if (!reduced) {
+    gsap.set(lines, { yPercent: 135 });
+    gsap.set(fades, { autoAlpha: 0, y: 24 });
+  }
+
+  // Devices without a real GPU get a pre-rendered still of the cake instead of WebGL
+  // (src/lib/cake/capability.ts). Otherwise load three.js lazily so the text paints first.
+  const still = hero.querySelector<HTMLImageElement>('[data-hero-still] img')!;
+  const useStill = () => hero.classList.add('is-still');
+  const live = liveCakeOK();
+  if (!live) useStill();
+  if (!live && !reduced) gsap.set(still, { autoAlpha: 0, y: -90 });
+
+  const cakeReady = live
+    ? import('../lib/cake/heroCake').then(({ initHeroCake }) => {
+        try {
+          return initHeroCake(canvas, { reduced, finePointer, host: hero });
+        } catch (err) {
+          console.warn('Cake could not start (WebGL unavailable?)', err);
+          useStill();
+          return null;
+        }
+      })
+    : Promise.resolve(null);
+
+  // The still gets a cheap version of the live cake's behaviour: drop-in, tilt, wobble.
+  if (!live && !reduced) {
+    if (finePointer) {
+      const rx = gsap.quickTo(still, 'rotationX', { duration: 0.8, ease: 'power3' });
+      const ry = gsap.quickTo(still, 'rotationY', { duration: 0.8, ease: 'power3' });
+      window.addEventListener('pointermove', (e) => {
+        ry((e.clientX / innerWidth - 0.5) * 16);
+        rx(-(e.clientY / innerHeight - 0.5) * 8);
+      }, { passive: true });
+    }
+    still.addEventListener('pointerdown', () => {
+      gsap.fromTo(still, { scaleX: 1.06, scaleY: 0.93 }, { scaleX: 1, scaleY: 1, duration: 0.9, ease: 'elastic.out(1, 0.3)' });
+    });
+  }
+
+  onIntroDone(() => {
+    if (reduced) return;
+    gsap.timeline({ delay: 0.05 })
+      .to(lines, { yPercent: 0, duration: 1.25, ease: 'expo.out', stagger: 0.11 }, 0)
+      .to(fades, { autoAlpha: 1, y: 0, duration: 1.1, ease: 'expo.out', stagger: 0.09 }, 0.55);
+    cakeReady.then((cake) => cake?.playIntro());
+    if (!live) gsap.to(still, { autoAlpha: 1, y: 0, duration: 1.5, ease: 'elastic.out(1, 0.6)', delay: 0.2 });
+  });
+</script>
+
+<style>
+  .hero {
+    position: relative;
+    isolation: isolate;
+    min-height: 100svh;
+    min-height: max(100svh, 620px);
+    background: var(--batter);
+    overflow: hidden;
+  }
+
+  .hero__bg { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+  .hero__video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .42; }
+  /* Cream wash over the video keeps the headline and the cake readable */
+  .hero__bg:has(.hero__video)::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgb(251 243 234 / .55) 0%, rgb(251 243 234 / .2) 45%, rgb(251 243 234 / .85) 100%);
+  }
+  .hero__glow {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(42% 46% at 56% 54%, rgb(233 183 177 / .42), transparent 70%),
+      radial-gradient(30% 30% at 18% 22%, rgb(239 207 143 / .2), transparent 70%),
+      radial-gradient(36% 30% at 88% 86%, rgb(181 196 165 / .18), transparent 70%);
+  }
+
+  /* The H1 does not create a stacking context, so each word layers against the canvas. */
+  .hero__title {
+    position: static;
+    margin: 0;
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: calc(var(--step-hero) * 1.32);
+    line-height: .86;
+    letter-spacing: -0.045em;
+    color: var(--cocoa);
+  }
+  .hero__word { position: absolute; display: block; }
+  .hero__mask { display: block; overflow: hidden; padding: .04em .06em .12em; margin: -.04em -.06em -.12em; }
+  .hero__line { display: block; will-change: transform; }
+
+  .hero__word--rise { z-index: 1; left: 9vw; top: 17svh; }
+  .hero__word--amp {
+    z-index: 1;
+    left: 37vw; top: calc(17svh + .58em);
+    font-style: italic; font-weight: 400;
+    font-size: .62em;
+    color: var(--raspberry);
+  }
+  .hero__word--bake { z-index: 3; right: 6vw; top: 47svh; }
+
+  .hero__stage {
+    position: absolute; z-index: 2;
+    left: 50%; bottom: 0;
+    width: min(52vw, 760px);
+    height: 92svh;
+    transform: translateX(-46%);
+  }
+  .hero__canvas { width: 100%; height: 100%; display: block; }
+  .hero__still { display: none; position: absolute; inset: 0; perspective: 1400px; }
+  .hero__still img { width: 100%; height: 100%; object-fit: contain; transform-origin: 50% 85%; pointer-events: auto; }
+  .is-still .hero__still { display: block; }
+  .is-still .hero__canvas { display: none; }
+
+  .hero__script {
+    position: absolute; z-index: 3;
+    right: 12vw; top: 25svh;
+    margin: 0;
+    font-size: var(--step-4);
+    line-height: 1;
+    color: var(--raspberry);
+    transform: rotate(-7deg);
+  }
+
+  .hero__copy {
+    position: absolute; z-index: 4;
+    left: var(--gutter); bottom: clamp(2rem, 7svh, 4.5rem);
+    max-width: 25rem;
+  }
+  .hero__sub { font-size: var(--step-0); color: var(--cocoa-soft); margin-bottom: 1.4rem; }
+  .hero__ctas { display: flex; flex-wrap: wrap; gap: .75rem; }
+
+  @media (max-width: 1100px) and (min-width: 760px) {
+    .hero__word--rise { left: 5vw; }
+    .hero__word--amp { left: 35vw; }
+    .hero__word--bake { right: 4vw; top: 40svh; }
+    .hero__stage { width: 60vw; transform: translateX(-42%); }
+  }
+  /* Landscape tablets: nudge the cake right so it clears the copy in the bottom-left. */
+  @media (max-width: 1100px) and (min-width: 760px) and (min-aspect-ratio: 1/1) {
+    .hero__stage { width: 54vw; transform: translateX(-22%); }
+  }
+
+  /* Phones: type stacks top, cake in the middle, copy at the bottom. */
+  @media (max-width: 759px) {
+    .hero { min-height: max(100svh, 640px); }
+    .hero__title { font-size: clamp(4.6rem, 27vw, 7.5rem); }
+    .hero__word--rise { left: var(--gutter); top: 96px; }
+    .hero__word--amp { left: auto; right: 22vw; top: calc(96px + .4em); }
+    .hero__word--bake { right: var(--gutter); top: calc(96px + .82em); }
+    .hero__stage {
+      left: 50%; transform: translateX(-50%);
+      width: 108vw; height: 58svh;
+      bottom: auto; top: calc(96px + .9 * clamp(4.6rem, 27vw, 7.5rem));
+    }
+    .hero__script { right: auto; left: var(--gutter); top: calc(96px + 1.62 * clamp(4.6rem, 27vw, 7.5rem)); font-size: var(--step-3); }
+    .hero__copy { left: var(--gutter); right: var(--gutter); bottom: 1.6rem; max-width: none; }
+    .hero__sub { font-size: 1rem; margin-bottom: 1rem; }
+    .hero__ctas .btn { padding: .9em 1.3em; font-size: .95rem; }
+  }
+</style>
