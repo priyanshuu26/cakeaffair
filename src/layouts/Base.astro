@@ -14,12 +14,10 @@ import { site } from '../data/site';
 interface Props { title?: string; description?: string }
 const {
   title = `${site.name} | Custom cakes, baked with love`,
-  description = 'Custom cakes and party treats, made to order. Eggless, gluten-free and sugar-free options. Message us to order; pickup only.',
+  description = 'Custom cakes and party treats, made to order. Eggless, gluten-free and sugar-free options. Email us to order; pickup only.',
 } = Astro.props;
 ---
 <!doctype html>
-<!-- Website design and code © 2026 Basu Singh (basudps@gmail.com). All rights reserved.
-     Unauthorised copying, reuse or redistribution of this site's design or code is prohibited. -->
 <html lang="en">
   <head>
     <meta charset="utf-8" />
@@ -27,8 +25,7 @@ const {
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta name="theme-color" content="#FBF3EA" />
-    <meta name="author" content="Basu Singh" />
-    <meta name="copyright" content="Website design and code © 2026 Basu Singh. All rights reserved." />
+    <meta name="author" content="Priyanshu Buley" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
@@ -69,6 +66,17 @@ const {
   }
   .cursor-ring.is-hover { width: 64px; height: 64px; background: rgb(233 183 177 / .35); border-color: transparent; }
   .cursor-ring.has-label { width: 86px; height: 86px; background: var(--raspberry); }
+  /* Drag: a slim ring with a small arrow either side of the dot; tightens while holding. */
+  .cursor-ring.is-drag { width: 50px; height: 50px; background: rgb(251 243 234 / .72); border: 1px solid var(--raspberry); }
+  .cursor-ring.is-drag.is-down { width: 42px; height: 42px; background: rgb(251 243 234 / .9); }
+  .cursor-ring.is-drag .cursor-label { display: none; }
+  .cursor-ring.is-drag::before, .cursor-ring.is-drag::after {
+    content: ''; position: absolute; top: 50%;
+    width: 6px; height: 6px;
+    border: solid var(--raspberry); border-width: 1.5px 0 0 1.5px;
+  }
+  .cursor-ring.is-drag::before { left: 10px; transform: translateY(-50%) rotate(-45deg); }
+  .cursor-ring.is-drag::after { right: 10px; transform: translateY(-50%) rotate(135deg); }
   .cursor-ring.is-text { width: 4px; height: 34px; border-radius: 2px; background: var(--raspberry); }
   .cursor-ring.is-down { transform: scale(.82); }
   .cursor-dot.is-light { background: var(--rose); }

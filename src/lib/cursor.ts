@@ -45,14 +45,17 @@ export function initCursor() {
     if (!t) return;
     const text = t.dataset.cursor ?? '';
     label.textContent = text;
-    ring.classList.toggle('has-label', !!text);
+    // "Drag" is shown as a small ring with arrows instead of a word.
+    const drag = text === 'Drag';
+    ring.classList.toggle('is-drag', drag);
+    ring.classList.toggle('has-label', !!text && !drag);
     ring.classList.add('is-hover');
     if (t.matches('input, textarea, select')) ring.classList.add('is-text');
   });
   document.addEventListener('pointerout', (e) => {
     const t = (e.target as HTMLElement).closest(interactive);
     const to = (e.relatedTarget as HTMLElement | null)?.closest?.(interactive);
-    if (t && t !== to) ring.classList.remove('is-hover', 'has-label', 'is-text');
+    if (t && t !== to) ring.classList.remove('is-hover', 'has-label', 'is-drag', 'is-text');
   });
 
   if (!reduced) initMagnetic();

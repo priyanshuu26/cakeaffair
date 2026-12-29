@@ -6,8 +6,12 @@ const word = [site.brand.first, site.brand.join, site.brand.second].filter(Boole
 ---
 <div class="preloader" data-preloader aria-hidden="true">
   <div class="preloader__mark">
+    {site.brand.pre && <span class="preloader__small script">{site.brand.pre}</span>}
+    <div class="preloader__main">
     <span class="preloader__word preloader__word--outline">{word}</span>
     <span class="preloader__word preloader__word--fill" data-preloader-fill>{word}</span>
+    </div>
+    {site.brand.by && <span class="preloader__small preloader__small--by script">{site.brand.by}</span>}
   </div>
   <p class="preloader__count"><span data-preloader-count>0</span>%</p>
 </div>
@@ -68,7 +72,9 @@ const word = [site.brand.first, site.brand.join, site.brand.second].filter(Boole
     background: var(--rose-soft);
     clip-path: inset(0 0 0 0);
   }
-  .preloader__mark { position: relative; }
+  .preloader__main { position: relative; }
+  .preloader__small { display: block; font-size: clamp(1.6rem, 4.5vw, 3.4rem); line-height: 1.1; color: var(--raspberry); }
+  .preloader__small--by { text-align: right; margin-top: .2em; }
   .preloader__word {
     display: block;
     font-family: var(--font-display);

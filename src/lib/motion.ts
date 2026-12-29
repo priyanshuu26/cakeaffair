@@ -30,7 +30,7 @@ export function scrollToTarget(target: string | HTMLElement, offset = 0) {
   const el = typeof target === 'string' ? document.querySelector<HTMLElement>(target) : target;
   if (!el) return;
   if (lenis) lenis.scrollTo(el, { offset, duration: 1.4 });
-  else el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
+  else window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY + offset, behavior: reduced ? 'auto' : 'smooth' });
 }
 
 /** Pause/resume page scrolling (e.g. during the preloader). */

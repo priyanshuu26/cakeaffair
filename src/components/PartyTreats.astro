@@ -18,7 +18,7 @@ import { treats } from './treats/art';
     <div class="pt__grid">
       <div class="pt__boxwrap">
         <div class="pt__lid" aria-hidden="true">
-          <span class="pt__stamp">{site.brand.first} {site.brand.join && <i>{site.brand.join}</i>} {site.brand.second}</span>
+          <span class="pt__stamp">{site.brand.pre && <small>{site.brand.pre}</small>} {site.brand.first} {site.brand.join && <i>{site.brand.join}</i>} {site.brand.second} {site.brand.by && <small>{site.brand.by}</small>}</span>
         </div>
         <div
           class="pt__box"
@@ -79,15 +79,22 @@ import { treats } from './treats/art';
       more?.remove();
       section.classList.add('is-static');
     } else {
-      section.classList.add('is-live');
-      box.querySelector('[data-treat-static]')?.remove();
       // Load the physics only when the box is getting close.
       const io = new IntersectionObserver(async ([entry]) => {
         if (!entry.isIntersecting) return;
         io.disconnect();
-        const { initTreatBox } = await import('../lib/treats');
-        const api = initTreatBox(box);
-        more?.addEventListener('click', () => api.drop());
+        try {
+          const { initTreatBox } = await import('../lib/treats');
+          // Clear the static treats only once the physics has loaded, so the box is never left empty.
+          section.classList.add('is-live');
+          box.querySelector('[data-treat-static]')?.remove();
+          const api = initTreatBox(box);
+          more?.addEventListener('click', () => api.drop());
+        } catch (err) {
+          console.warn('Treat box physics could not load; showing the static treats.', err);
+          more?.remove();
+          section.classList.add('is-static');
+        }
       }, { rootMargin: '400px 0px' });
       io.observe(box);
     }
@@ -171,6 +178,7 @@ import { treats } from './treats/art';
     color: var(--gilt);
     letter-spacing: -0.01em;
   }
+  .pt__stamp small { font-size: .72em; font-weight: 400; font-style: italic; }
   .pt__stamp i { font-weight: 400; color: var(--gilt); }
 
   .pt__box {

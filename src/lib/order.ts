@@ -169,14 +169,14 @@ export function summarize(s: OrderState): SummarySection[] {
     sec(4, 'Dietary needs', [['Requests', s.dietary.join(', ')], ['Allergies & notes', s.allergies]]),
     sec(5, 'Design', [
       ['Theme & colours', s.theme], ['Description', s.description], ['Topper / message', s.topper],
-      ['Reference photo', s.refPhoto && "Yes, I'll send it in the message"],
+      ['Reference photo', s.refPhoto && "Yes, I'll email it to you"],
     ]),
     sec(6, 'Add-ons', [...addOns, ['Other', s.addOnOther]]),
   ];
   return sections.filter((x) => x.rows.length);
 }
 
-/** Plain-text message for DM / email. */
+/** Plain-text order, used for the Netlify submission, the email link and Copy message. */
 export function buildMessage(s: OrderState) {
   const lines = [`Hello ${site.shortName}! I'd like to request a custom cake.`, ''];
   for (const sec of summarize(s)) {
@@ -188,9 +188,37 @@ export function buildMessage(s: OrderState) {
   return lines.join('\n');
 }
 
+function orderSubject(s: OrderState) {
+  return `Custom cake request${s.name ? ` from ${s.name}` : ''}${s.pickupDate ? `, pickup ${formatDate(s.pickupDate)}` : ''}`;
+}
+
 export function mailtoHref(s: OrderState) {
-  const subject = `Custom cake request${s.name ? ` from ${s.name}` : ''}${s.pickupDate ? `, pickup ${formatDate(s.pickupDate)}` : ''}`;
-  return `mailto:${site.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(buildMessage(s))}`;
+  return `mailto:${site.email}?subject=${encodeURIComponent(orderSubject(s))}&body=${encodeURIComponent(buildMessage(s))}`;
+}
+
+// ---------- sending (Netlify Forms) ----------
+
+/** Fields must match the hidden "cake-order" form in Order.astro. Netlify uses `email` as reply-to. */
+export function orderPayload(s: OrderState, trap = '') {
+  return new URLSearchParams({
+    'form-name': 'cake-order', subject: orderSubject(s),
+    name: s.name, phone: s.phone, email: s.email, order: buildMessage(s), 'bot-field': trap,
+  });
+}
+
+/** Resolves once Netlify has accepted the order; throws otherwise. */
+export async function sendOrder(s: OrderState, trap = '') {
+  // Only Netlify handles the form. A local server may answer 200 without delivering anything.
+  if (['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) {
+    throw new Error('Orders can only be sent from the published Netlify site.');
+  }
+  const res = await fetch('/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: orderPayload(s, trap).toString(),
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!res.ok) throw new Error(`Netlify Forms answered ${res.status}`);
 }
 
 // ---------- persistence ----------

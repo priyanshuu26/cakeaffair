@@ -29,8 +29,8 @@ const shapeIcons: Record<string, string> = {
       <p class="label">Made to order</p>
       <h2 id="order-title">Design your <em>cake</em></h2>
       <p class="order-lede">
-        Fill in the details and we'll turn them into a message for the bakery.
-        Ordering is by DM, cakes are pickup only, and we take cash.
+        Fill in the details and send your request straight to the bakery. We'll reply with a quote.
+        Cakes are pickup only, and we take cash.
       </p>
     </header>
 
@@ -264,7 +264,7 @@ const shapeIcons: Record<string, string> = {
                 <span class="check-box" aria-hidden="true"></span>
                 <span class="check-text">
                   <span>I have a reference photo</span>
-                  <small>Send it along with your message in the DM. This site doesn't take uploads.</small>
+                  <small>Send your order first, then email the photo to {site.email}.</small>
                 </span>
               </label>
             </div>
@@ -311,19 +311,17 @@ const shapeIcons: Record<string, string> = {
 
             <div class="send">
               <div class="send-actions">
-                <button type="button" class="btn" data-copy data-magnetic="0.2">
+                <button type="button" class="btn" data-send data-magnetic="0.2">Send my order</button>
+                <button type="button" class="btn btn--ghost" data-copy data-magnetic="0.2">
                   <svg class="send-ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2.5" /><path d="M16 8V6.5A2.5 2.5 0 0 0 13.5 4h-7A2.5 2.5 0 0 0 4 6.5v7A2.5 2.5 0 0 0 6.5 16H8" /></svg>
                   <svg class="send-ico send-ico--done" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
                   <span data-copy-label>Copy message</span>
                 </button>
-                <a class="btn" href={site.dmUrl} target="_blank" rel="noopener" data-dm data-magnetic="0.2">
-                  Send DM<span class="visually-hidden"> (opens in a new tab)</span>
-                </a>
-                <a class="btn btn--ghost" href={`mailto:${site.email}`} data-mail data-magnetic="0.2">Email instead</a>
               </div>
+              <p class="send-error" role="alert" data-send-error hidden></p>
               <p class="send-note">
-                Send DM copies your message, then opens Instagram so you can paste it in.{' '}
-                <strong>{site.dmHandle}</strong> is a placeholder handle for this demo.
+                Your details go to the bakery through Netlify, our form service. Prefer your own email app?{' '}
+                <a href={`mailto:${site.email}`} data-mail>Email your order instead</a>.
               </p>
               <p class="visually-hidden" role="status" data-copy-status></p>
               <details class="msg" data-msg>
@@ -339,6 +337,25 @@ const shapeIcons: Record<string, string> = {
             <button type="submit" class="btn nav-next" data-next>Next</button>
           </div>
         </form>
+
+        <div class="done" data-order-done hidden>
+          <h3 tabindex="-1">Your request is on its way</h3>
+          <p>Thank you<span data-done-name></span>! We'll get back to you with a quote and confirm your pickup time. Your order is confirmed once we reply.</p>
+          <p data-done-photo hidden>Please email your reference photo to <a href={`mailto:${site.email}`}>{site.email}</a>.</p>
+          <button type="button" class="btn btn--ghost" data-order-again>Start another order</button>
+        </div>
+
+        {/* Netlify reads this static form at deploy time to register "cake-order" and its fields.
+            The script posts to it; field names here must match orderPayload() in src/lib/order.ts. */}
+        <form name="cake-order" method="POST" data-netlify="true" netlify-honeypot="bot-field" hidden aria-hidden="true">
+          <input type="hidden" name="form-name" value="cake-order" />
+          <input type="hidden" name="subject" />
+          <input type="text" name="name" tabindex="-1" />
+          <input type="tel" name="phone" tabindex="-1" />
+          <input type="email" name="email" tabindex="-1" />
+          <textarea name="order" tabindex="-1"></textarea>
+          <input type="text" name="bot-field" tabindex="-1" autocomplete="off" data-order-trap />
+        </form>
       </div>
     </div>
   </div>
@@ -349,7 +366,7 @@ const shapeIcons: Record<string, string> = {
   import { initMagnetic } from '../lib/cursor';
   import { setMascotHint, mascotCheer, mascotNudge } from '../lib/mascot';
   import {
-    STEPS, MAX_FLAVOURS, collect, apply, validateStep, summarize, buildMessage, mailtoHref,
+    STEPS, MAX_FLAVOURS, collect, apply, validateStep, summarize, buildMessage, mailtoHref, sendOrder,
     loadDraft, saveDraft, clearDraft, todayISO, type Errors,
   } from '../lib/order';
 
@@ -676,11 +693,85 @@ const shapeIcons: Record<string, string> = {
         status.textContent = "Couldn't copy automatically. Select the message below and copy it.";
       }
     });
-    form.querySelector<HTMLAnchorElement>('[data-dm]')!.addEventListener('click', async () => {
-      const ok = await copyMessage();
-      status.textContent = ok ? 'Message copied. Paste it into the DM.' : 'Opening the DM. Copy the message below to paste it in.';
-      if (!ok) details.open = true;
+
+    // ---------- send to the bakery ----------
+    const sendBtn = form.querySelector<HTMLButtonElement>('[data-send]')!;
+    const sendError = form.querySelector<HTMLElement>('[data-send-error]')!;
+    const done = section.querySelector<HTMLElement>('[data-order-done]')!;
+    const progress = section.querySelector<HTMLElement>('.progress')!;
+    const trap = section.querySelector<HTMLInputElement>('[data-order-trap]')!;
+    let sending = false;
+
+    function showDone(on: boolean) {
+      form!.hidden = on;
+      progress.hidden = on;
+      done.hidden = !on;
+    }
+
+    sendBtn.addEventListener('click', async () => {
+      if (sending || busy) return;
+      // A restored draft can hold details that are no longer valid, e.g. a pickup date in the past.
+      for (let k = 0; k < REVIEW; k++) {
+        const errs = check(k);
+        if (errs) { goTo(k, { errors: errs }); return; }
+      }
+      const s = collect(form!);
+      sending = true;
+      sendError.hidden = true;
+      sendError.textContent = '';
+      sendBtn.setAttribute('aria-disabled', 'true');
+      sendBtn.textContent = 'Sending…';
+      form!.inert = true;
+      let ok = false;
+      try {
+        await sendOrder(s, trap.value);
+        ok = true;
+      } catch (err) {
+        console.warn('Order could not be sent', err);
+      }
+      form!.inert = false;
+      sending = false;
+      sendBtn.removeAttribute('aria-disabled');
+      sendBtn.textContent = 'Send my order';
+      if (!ok) {
+        sendError.textContent = "We couldn't confirm your order was sent. Your details are still here: try again, or use the email link below.";
+        sendError.hidden = false;
+        sendBtn.focus({ preventScroll: true });
+        mascotNudge();
+        return;
+      }
+      done.querySelector<HTMLElement>('[data-done-name]')!.textContent = s.name ? `, ${s.name}` : '';
+      done.querySelector<HTMLElement>('[data-done-photo]')!.hidden = !s.refPhoto;
+      resetForm();
+      showDone(true);
+      done.querySelector<HTMLElement>('h3')!.focus({ preventScroll: true });
+      if (card.getBoundingClientRect().top < 90) scrollToTarget(card, -90);
+      setMascotHint('Got it! Your request is with the bakery.');
+      mascotCheer();
     });
+    done.querySelector('[data-order-again]')!.addEventListener('click', () => {
+      showDone(false);
+      startFresh();
+    });
+
+    /** Empty the form and its saved draft, back to step 1. */
+    function resetForm() {
+      form!.reset();
+      clearTimeout(saveT);
+      clearDraft();
+      sendError.hidden = true;
+      steps.forEach((s, i) => (s.hidden = i !== 0));
+      showErrors({}, form!);
+      current = 0;
+      visited = new Set([0]);
+      syncAll();
+      updateChrome();
+    }
+    function startFresh() {
+      resetForm();
+      steps[0].querySelector<HTMLElement>('h3')?.focus({ preventScroll: true });
+      if (card.getBoundingClientRect().top < 0) scrollToTarget(card, -90);
+    }
 
     // ---------- start over (two-tap confirm) ----------
     let armT = 0;
@@ -697,16 +788,7 @@ const shapeIcons: Record<string, string> = {
       clearTimeout(armT);
       resetBtn.classList.remove('is-armed');
       resetBtn.textContent = 'Start over';
-      form!.reset();
-      clearDraft();
-      steps.forEach((s, i) => (s.hidden = i !== 0));
-      showErrors({}, form!);
-      current = 0;
-      visited = new Set([0]);
-      syncAll();
-      updateChrome();
-      steps[0].querySelector<HTMLElement>('h3')?.focus({ preventScroll: true });
-      if (card.getBoundingClientRect().top < 0) scrollToTarget(card, -90);
+      startFresh();
     });
 
     // ---------- init ----------
@@ -1212,11 +1294,20 @@ const shapeIcons: Record<string, string> = {
   .send-actions .btn { padding: .95em 1.55em; }
   .send-ico { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   .send-ico--done { display: none; }
-  [data-copy].is-copied { --bg: var(--sage-deep); }
+  [data-copy].is-copied { --bg: var(--sage-deep); --fg: var(--batter); border-color: var(--sage-deep); }
   [data-copy].is-copied .send-ico { display: none; }
   [data-copy].is-copied .send-ico--done { display: block; }
   .send-note { margin: 1rem 0 0; font-size: .9375rem; color: var(--cocoa-soft); }
-  .send-note strong { color: var(--cocoa); font-weight: 500; }
+  .send-note a { color: var(--raspberry); }
+  .send-error { margin: 1rem 0 0; font-size: 1rem; font-weight: 500; color: var(--raspberry-deep); }
+  .send-actions [aria-disabled='true'] { opacity: .7; }
+
+  .done { padding-block: clamp(1.5rem, 4vw, 3rem); }
+  .done[hidden] { display: none; }
+  .done h3 { font-size: var(--step-4); outline: none; }
+  .done p { margin: 1.2rem 0 0; max-width: 36rem; overflow-wrap: anywhere; }
+  .done a { color: var(--raspberry); }
+  .done .btn { margin-top: 2rem; }
   .msg { margin-top: 1rem; }
   .msg summary {
     cursor: pointer;

@@ -16,7 +16,7 @@ An animated, single-page website for custom-cake bakeries and dessert shops. It 
 | **Flavour book** | A horizontal scrolling gallery of flavour families, with photos in arched "shop window" frames that tilt toward the cursor. |
 | **Recent creations** | Cake photos dealt out like cards as you scroll, with a warm spotlight that follows the cursor. Click a photo for a larger view with an "Order something like this" button. |
 | **Party treats** | A box of illustrated treats with real physics (Matter.js). Pick them up and throw them. |
-| **Order form** | An 8-step custom-cake form with a macaron mascot whose eyes follow the cursor. It produces a ready-to-send message (copy, DM or email), so no backend is needed. |
+| **Order form** | An 8-step custom-cake form with a macaron mascot whose eyes follow the cursor. Orders are sent through Netlify Forms, with email and copy as fallbacks. |
 | **Footer** | Chocolate footer with a frosting drip, contact details and a slow marquee. |
 
 Site-wide touches:

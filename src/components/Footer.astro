@@ -1,5 +1,5 @@
 ---
-// Footer: cream frosting drips onto chocolate. Ordering line, placeholder contacts,
+// Footer: cream frosting drips onto chocolate. Ordering line, contacts,
 // brand phrases on a slow marquee, optional ganache-pour video, giant cropped wordmark.
 import Drip from './Drip.astro';
 import { site, media, credit } from '../data/site';
@@ -12,7 +12,6 @@ const phrases = [
   'Good things are baked here',
   'Sweeter moments, brighter days',
 ];
-const tel = site.phone.replace(/[^\d+]/g, '');
 ---
 <footer class="ft" id="contact" data-cursor-light>
   <Drip color="var(--batter)" />
@@ -27,22 +26,20 @@ const tel = site.phone.replace(/[^\d+]/g, '');
   <div class="container ft-top">
     <div class="ft-cta">
       <p class="ft-script script">Baked with love</p>
-      <h2 class="ft-line">Pickup only.<br /><em>Message us</em> to order.</h2>
+      <h2 class="ft-line">Pickup only.<br /><em>Email us</em> to order.</h2>
       <p class="ft-sub">Custom cakes and party treats, made to order. Eggless, gluten-free and sugar-free options. Cash on pickup.</p>
       <div class="ft-actions">
-        <a class="btn ft-dm" href={site.dmUrl} target="_blank" rel="noopener" data-magnetic="0.3">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5" /><circle cx="12" cy="12" r="4" /><circle cx="17.2" cy="6.8" r="1" class="dot" /></svg>
-          Message {site.dmHandle}<span class="visually-hidden"> (opens in a new tab)</span>
+        <a class="btn ft-dm" href={`mailto:${site.email}`} data-magnetic="0.3">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="18" height="13" rx="2.5" /><path d="M4 7.5l8 6 8-6" /></svg>
+          Email us
         </a>
         <a class="ft-link" href="#order" data-ft-scroll>or design your cake first</a>
       </div>
     </div>
 
     <dl class="ft-contact">
-      <div><dt>Instagram</dt><dd><a href={site.dmUrl} target="_blank" rel="noopener">{site.dmHandle}</a></dd></div>
-      <div><dt>Email</dt><dd><a href={`mailto:${site.email}`}>{site.email}</a></dd></div>
-      <div><dt>Phone</dt><dd><a href={`tel:${tel}`}>{site.phone}</a></dd></div>
-      <div><dt>Pickup from</dt><dd>{site.location}</dd></div>
+      <div><dt>Email</dt><dd><a href={`mailto:${site.email}`}>{site.email.split("@")[0]}<wbr />@{site.email.split("@")[1]}</a></dd></div>
+      <div><dt>Pickup from</dt><dd><a href={site.mapUrl} target="_blank" rel="noopener">{site.location}<span class="visually-hidden"> (opens Google Maps in a new tab)</span></a></dd></div>
       <div><dt>Payment</dt><dd>Cash on pickup</dd></div>
     </dl>
   </div>
@@ -63,13 +60,10 @@ const tel = site.phone.replace(/[^\d+]/g, '');
   </div>
 
   <div class="container ft-small">
-    <p>© {year} {site.name} · Bakery contact details are placeholders.</p>
+    <p>© {year} {site.name}</p>
     <a href="#main" data-ft-scroll>Back to top</a>
     <p class="ft-credit">
-      Website designed and developed by <span class="ft-credit__name">{credit.name}</span>{' · '}
-      <a href={`mailto:${credit.email}`}>{credit.email}</a>{' · '}
-      <a href={`tel:${credit.tel}`}>{credit.phone}</a>
-      <span class="ft-credit__legal">Website design and code © {year} {credit.name}. All rights reserved. Copying or reuse without written permission is not allowed.</span>
+      Website designed and developed by <span class="ft-credit__name">{credit.name}</span>
     </p>
   </div>
 
@@ -156,7 +150,6 @@ const tel = site.phone.replace(/[^\d+]/g, '');
   .ft-dm { --bg: var(--rose); --fg: var(--cocoa); font-size: 1.0625rem; padding: 1.05em 1.8em; }
   .ft-dm:hover { --bg: var(--batter); }
   .ft-dm svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; }
-  .ft-dm svg .dot { fill: currentColor; stroke: none; }
   .ft-link {
     color: var(--batter);
     text-decoration-color: rgb(233 183 177 / .7);
@@ -244,7 +237,6 @@ const tel = site.phone.replace(/[^\d+]/g, '');
   .ft-small p { margin: 0; max-width: none; }
   .ft-credit { flex-basis: 100%; margin-top: .4rem !important; font-size: 1rem; color: rgb(251 243 234 / .9); }
   .ft-credit__name { font-family: var(--font-display); font-style: italic; font-size: 1.2em; color: var(--rose); }
-  .ft-credit__legal { display: block; margin-top: .35rem; font-size: .8rem; color: rgb(251 243 234 / .6); }
   .ft-small a { color: var(--batter); text-decoration-color: rgb(233 183 177 / .7); }
   .ft-small a:hover { color: var(--rose); }
 

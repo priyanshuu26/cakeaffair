@@ -1,27 +1,21 @@
 // Brand + contact details for the bakery. Everything here is sample data: replace per client.
 export const site = {
-  name: 'Bakery Don',
-  shortName: 'Bakery Don',
+  name: 'The Cake Affair by Sakshi',
+  shortName: 'The Cake Affair',
   // The wordmark used in the hero, nav, preloader, treat box and footer.
   // `join` is the small italic connector between the words; leave it '' for none.
-  brand: { first: 'Bakery', join: '', second: 'Don' },
+  // `pre` and `by` are set small around the two main words; leave either '' for none.
+  brand: { pre: 'The', first: 'Cake', join: '', second: 'Affair', by: 'by Sakshi' },
   tagline: 'Baked with love',
   offer: ['Custom cakes', 'Premium desserts', 'Eggless', 'Gluten-free', 'Sugar-free options'],
-  dmHandle: '@bakerydon',
-  dmUrl: 'https://instagram.com/', // placeholder
-  email: 'hello@example.com', // placeholder
-  phone: '+1 (555) 010-0000', // placeholder
-  location: 'Your city', // placeholder
-  ordering: 'Message us to order. Pickup only.',
+  email: 'thecakeaffairbysakshi@gmail.com', // orders are sent here
+  location: 'Ansal Town, Talawali Chanda, Indore, Madhya Pradesh 453771',
+  mapUrl: 'https://www.google.com/maps?cid=6070941049589083264',
+  ordering: 'Email us to order. Pickup only.',
 };
 
-// Website credit shown in the footer small print (real details, not placeholders).
-export const credit = {
-  name: 'Basu Singh',
-  email: 'basudps@gmail.com',
-  phone: '+91 97704 10370',
-  tel: '+919770410370',
-};
+// Website credit shown in the footer small print.
+export const credit = { name: 'Priyanshu Buley' };
 
 // Media slots for Google Flow assets. Flip `ready` to true after dropping the file
 // into /public/media/. Prompts live in docs/FLOW_PROMPTS.md.

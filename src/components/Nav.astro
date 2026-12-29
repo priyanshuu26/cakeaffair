@@ -4,7 +4,9 @@ import { site } from '../data/site';
 <header class="nav" data-nav>
   <div class="nav__inner container">
     <a class="nav__brand" href="#top" aria-label={`${site.name}, back to top`}>
+      {site.brand.pre && <span class="nav__small">{site.brand.pre}</span>}
       <span class="nav__rise">{site.brand.first}</span>{site.brand.join ? <span class="nav__amp">{site.brand.join}</span> : ' '}<span class="nav__bake">{site.brand.second}</span>
+      {site.brand.by && <span class="nav__small">{site.brand.by}</span>}
     </a>
     <nav aria-label="Main">
       <ul class="nav__links">
@@ -60,8 +62,11 @@ import { site } from '../data/site';
   .nav__brand {
     font-family: var(--font-display); font-weight: 700;
     font-size: 1.6rem; letter-spacing: -0.02em;
-    color: var(--cocoa); text-decoration: none;
+    color: var(--cocoa); text-decoration: none; white-space: nowrap;
   }
+  .nav__small { font-size: .62em; font-style: italic; font-weight: 400; letter-spacing: 0; color: var(--raspberry); }
+  .nav__small:first-child { margin-right: .35em; }
+  .nav__small:last-child { margin-left: .35em; }
   .nav__amp { color: var(--raspberry); font-style: italic; font-weight: 400; margin-inline: .12em; }
   .nav__links { display: flex; gap: 2.2rem; list-style: none; margin: 0; padding: 0; }
   .nav__links a {
@@ -71,7 +76,13 @@ import { site } from '../data/site';
     padding-bottom: 2px;
   }
   .nav__links a:hover { background-size: 100% 1.5px; }
+  .nav__links a, .nav__cta { white-space: nowrap; }
   .nav__cta { padding: .75em 1.4em; }
+  /* Tight widths: keep just the two main words (the link's aria-label has the full name). */
+  @media (max-width: 1000px) {
+    .nav__small { display: none; }
+    .nav__links { gap: 1.4rem; }
+  }
   @media (max-width: 760px) {
     .nav__links { display: none; }
     .nav__brand { font-size: 1.35rem; }

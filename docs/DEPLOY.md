@@ -33,6 +33,16 @@ In Netlify: **Add new project → Import an existing project → GitHub** → ch
 
 Every `git push` to the main branch then redeploys automatically. Pull requests get their own preview links.
 
+## Order form (Netlify Forms)
+Orders only arrive once this is set up:
+1. In the Netlify project, open **Forms** and choose **Enable form detection**.
+2. Deploy again. Netlify only finds forms during a deploy made after detection is on.
+3. Check that a form called `cake-order` is listed under **Forms**.
+4. In the project's notification settings, add an **email notification** for form submissions on `cake-order`, sent to the bakery's Gmail.
+5. Send a test order from the live site and check the Gmail inbox and its spam folder. If it is missing, look in **Forms**, including the spam submissions.
+
+Submissions are also kept in **Forms** in the dashboard. Sending never works on `localhost`; the form shows an error there on purpose.
+
 ## Private vs public
 New projects may start **protected** (visitors see a Netlify login). To make a site public:
 **Project configuration → Access & security → Visitor access → turn protection off.**

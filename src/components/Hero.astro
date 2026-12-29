@@ -16,9 +16,10 @@ import { media, site } from '../data/site';
   </div>
 
   <h1 class="hero__title">
-    <span class="hero__word hero__word--rise"><span class="hero__mask"><span class="hero__line" data-hero-line>{site.brand.first}</span></span></span>
+    <span class="hero__word hero__word--rise">{site.brand.pre && <span class="hero__small hero__small--pre script" data-hero-fade>{site.brand.pre}{' '}</span>}<span class="hero__mask"><span class="hero__line" data-hero-line>{site.brand.first}</span></span></span>
+    {' '}
     {site.brand.join && <span class="hero__word hero__word--amp"><span class="hero__mask"><span class="hero__line" data-hero-line>{site.brand.join}</span></span></span>}
-    <span class="hero__word hero__word--bake"><span class="hero__mask"><span class="hero__line" data-hero-line>{site.brand.second}</span></span></span>
+    <span class="hero__word hero__word--bake"><span class="hero__mask"><span class="hero__line" data-hero-line>{site.brand.second}</span></span>{site.brand.by && <span class="hero__small hero__small--by script" data-hero-fade>{' '}{site.brand.by}</span>}</span>
   </h1>
 
   <div class="hero__stage" data-hero-stage aria-hidden="true">
@@ -157,7 +158,16 @@ import { media, site } from '../data/site';
   .hero__mask { display: block; overflow: hidden; padding: .04em .06em .12em; margin: -.04em -.06em -.12em; }
   .hero__line { display: block; will-change: transform; }
 
-  .hero__word--rise { z-index: 1; left: 9vw; top: 17svh; }
+  /* Small script words around the main two ("The", "by Sakshi"). */
+  .hero__small {
+    position: absolute; white-space: nowrap;
+    font-size: .3em; line-height: 1; letter-spacing: 0;
+    color: var(--raspberry);
+  }
+  .hero__small--pre { left: .1em; bottom: calc(100% - .1em); }
+  .hero__small--by { right: .1em; top: calc(100% + .1em); }
+
+  .hero__word--rise { z-index: 1; left: 9vw; top: max(17svh, 128px); }
   .hero__word--amp {
     z-index: 1;
     left: 37vw; top: calc(17svh + .58em);
@@ -213,15 +223,16 @@ import { media, site } from '../data/site';
   @media (max-width: 759px) {
     .hero { min-height: max(100svh, 640px); }
     .hero__title { font-size: clamp(4.6rem, 27vw, 7.5rem); }
-    .hero__word--rise { left: var(--gutter); top: 96px; }
+    .hero__word--rise { left: var(--gutter); top: 104px; }
     .hero__word--amp { left: auto; right: 22vw; top: calc(96px + .4em); }
-    .hero__word--bake { right: var(--gutter); top: calc(96px + .82em); }
+    .hero__word--bake { right: var(--gutter); top: calc(104px + .82em); }
     .hero__stage {
       left: 50%; transform: translateX(-50%);
       width: 108vw; height: 58svh;
       bottom: auto; top: calc(96px + .9 * clamp(4.6rem, 27vw, 7.5rem));
     }
-    .hero__script { right: auto; left: var(--gutter); top: calc(96px + 1.62 * clamp(4.6rem, 27vw, 7.5rem)); font-size: var(--step-3); }
+    /* "by Sakshi" takes this spot on phones; the tagline is repeated in the footer. */
+    .hero__script { display: none; }
     .hero__copy { left: var(--gutter); right: var(--gutter); bottom: 1.6rem; max-width: none; }
     .hero__sub { font-size: 1rem; margin-bottom: 1rem; }
     .hero__ctas .btn { padding: .9em 1.3em; font-size: .95rem; }
