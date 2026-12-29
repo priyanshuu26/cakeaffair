@@ -1,6 +1,7 @@
 // The anatomy cake: the same procedural kit, built as a single cut tier (a wedge removed so the
-// layers show), which explodes vertically into sponge, filling, frosting and finish as the
-// visitor scrolls. Driven by setProgress(0..1); the active step is emphasised, others recede.
+// layers show). It opens whole, undresses to bare sponge, then is built back up as the visitor
+// scrolls: sponge, filling, frosting, finish. Driven by setProgress(0..1). The camera stays put,
+// so the whole cake is always in frame.
 import { Group, Vector3, Color, Mesh, LatheGeometry, ShapeGeometry, Shape, Vector2, MeshPhysicalMaterial, MeshStandardMaterial, DoubleSide, Material } from 'three';
 import { createStage } from './stage';
 import {
@@ -14,29 +15,25 @@ const FILL = 0.13;
 const T = 0.06; // frosting thickness
 const RR = 0.12;
 const GAP = Math.PI / 2.6;
-const BG = new Color('#F3E4D3');
 
 const smooth = (a: number, b: number, x: number) => {
   const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
 
-/** Camera keyframes: [progress, target y, frame height]. */
-const CAM: [number, number, number][] = [
-  [0.0, 1.75, 3.8],
-  [0.2, 3.2, 6.8],
-  [0.32, 2.1, 3.5],
-  [0.52, 2.1, 3.3],
-  [0.72, 4.3, 3.3],
-  [0.9, 5.6, 3.1],
-  [1.0, 3.25, 6.9],
-];
+/** How far a layer floats above its place while it fades in or out. */
+const LIFT = 0.45;
 
+// Same numbers as EDGES in Anatomy.astro; a step becomes active 0.04 before its edge.
 export const STEP_EDGES = [0.22, 0.42, 0.62, 0.82];
+
+/** 0 = layer absent, 1 = in place. Leaves between `out0..out1`, returns as its step begins. */
+const presence = (p: number, out0: number, out1: number, step: number) =>
+  Math.max(1 - smooth(out0, out1, p), smooth(STEP_EDGES[step] - 0.04, STEP_EDGES[step] + 0.06, p));
 
 export function initAnatomyCake(canvas: HTMLCanvasElement, { reduced, narrow }: { reduced: boolean; narrow: boolean }) {
   const stage = createStage(canvas, {
-    fit: [3.4, 3.9], target: new Vector3(0, 1.85, 0), elevation: 0.3, fov: 26, margin: 1.06,
+    fit: [narrow ? 3.3 : 3.5, 3.8], target: new Vector3(0, 1.75, 0), elevation: 0.3, fov: 26, margin: 1.06,
   }, !reduced);
   const mats = makeMaterials();
   const spin = new Group();
@@ -60,12 +57,12 @@ export function initAnatomyCake(canvas: HTMLCanvasElement, { reduced, narrow }: 
   let y = 0;
   for (let i = 0; i < 3; i++) {
     const s = makeCutLayer(R, SPONGE, GAP, spongeSide, spongeFace);
-    s.position.y = y; s.userData.base = y; s.userData.off = i * 0.4;
+    s.position.y = y; 
     sponge.add(s); spongeLayers.push(s);
     y += SPONGE;
     if (i < 2) {
       const f = makeCutLayer(R - 0.03, FILL, GAP, fillSide, fillFace);
-      f.position.y = y; f.userData.base = y; f.userData.off = i * 0.4 + 0.2;
+      f.position.y = y; 
       filling.add(f); fillLayers.push(f);
       // Berries tucked into the filling at the cut face.
       for (let k = 0; k < 4; k++) {
@@ -126,72 +123,61 @@ export function initAnatomyCake(canvas: HTMLCanvasElement, { reduced, narrow }: 
 
   cake.add(sponge, filling, frosting, finish);
 
-  // Explode offsets (added to assembled heights).
-  const spongeTop = stackH + 0.8; // top of the exploded sponge stack
-  frosting.userData.off = spongeTop + 0.28;
-  finish.userData.off = frosting.userData.off + 0.45;
-
-  // Per-group materials so each step can recede independently.
-  const groups = [sponge, filling, frosting, finish];
-  const groupMats: { m: Material & { color: Color }; base: Color }[][] = groups.map((g) => {
+  // Frosting and finish fade as they land, so they need their own transparent materials.
+  const fader = (g: Group) => {
     const seen = new Map<string, Material>();
-    const list: { m: Material & { color: Color }; base: Color }[] = [];
+    const meshes: Mesh[] = [];
     g.traverse((o) => {
       const mesh = o as Mesh;
-      if (!mesh.isMesh) return;
-      const src = mesh.material as Material & { color?: Color };
-      if (!src.color || (src as any).isMeshBasicMaterial) return;
+      if (!mesh.material) return; // sprites (the candle's glow) fade too
+      const src = mesh.material as Material;
       let m = seen.get(src.uuid);
       if (!m) {
         m = src.clone();
+        m.userData.full = src.opacity;
+        m.transparent = true;
         seen.set(src.uuid, m);
-        list.push({ m: m as Material & { color: Color }, base: (m as any).color.clone() });
       }
       mesh.material = m;
+      meshes.push(mesh);
     });
-    return list;
-  });
-  const emph = [1, 1, 1, 1];
+    return (v: number) => {
+      g.position.y = LIFT * (1 - v);
+      seen.forEach((m) => (m.opacity = m.userData.full * v));
+      // Hide meshes, not the group: hiding the candle's light would recompile every shader.
+      meshes.forEach((m) => (m.visible = v > 0.01));
+    };
+  };
+  const showFrosting = fader(frosting);
+  const showFinish = fader(finish);
 
   let target = 0;
   let p = 0;
-  const camTarget = new Vector3();
 
   function apply(dt: number, t: number) {
     const k = dt ? 1 - Math.exp(-dt * 6) : 1;
     p += (target - p) * k;
-    const e = smooth(0.0, 0.2, p);
-    spongeLayers.forEach((s) => (s.position.y = s.userData.base + s.userData.off * e));
-    fillLayers.forEach((f) => (f.position.y = f.userData.base + f.userData.off * e));
-    frosting.position.y = frosting.userData.off * e;
-    finish.position.y = finish.userData.off * e;
 
-    // Active step emphasis.
-    const step = p < STEP_EDGES[0] - 0.04 ? -1 : STEP_EDGES.filter((edge) => p >= edge - 0.04).length - 1;
-    groups.forEach((g, i) => {
-      const want = step === -1 || step === i ? 1 : 0;
-      emph[i] += (want - emph[i]) * k;
-      const s = 1 + (step === i ? 0.035 : 0) * emph[i];
-      g.scale.set(s, 1, s);
-      const mix = (1 - emph[i]) * 0.62;
-      groupMats[i].forEach(({ m, base }) => m.color.copy(base).lerp(BG, mix));
+    const vFill = presence(p, 0.11, 0.18, 1);
+    const vFrost = presence(p, 0.06, 0.14, 2);
+    const vFinish = presence(p, 0.01, 0.09, 3);
+
+    // The sponges sit together until the filling pushes them apart.
+    spongeLayers.forEach((s, i) => (s.position.y = i * (SPONGE + FILL * vFill)));
+    fillLayers.forEach((l, i) => {
+      l.position.y = (i + 1) * SPONGE + i * FILL * vFill;
+      l.scale.y = Math.max(vFill, 0.001);
+      l.visible = vFill > 0.01;
     });
+    showFrosting(vFrost);
+    showFinish(vFinish);
 
-    // Camera follows the active layer.
-    let i = 0;
-    while (i < CAM.length - 2 && p > CAM[i + 1][0]) i++;
-    const [p0, y0, h0] = CAM[i];
-    const [p1, y1, h1] = CAM[i + 1];
-    const u = smooth(p0, p1, p);
-    camTarget.set(0, y0 + (y1 - y0) * u, 0);
-    const fh = h0 + (h1 - h0) * u;
-    stage.setFit([narrow ? 3.3 : 3.5, fh], camTarget);
-
-    spin.rotation.y = Math.sin(p * Math.PI * 1.5) * 0.45 + (reduced ? 0 : Math.sin(t * 0.35) * 0.06) - 0.2;
+    // A gentle turn that always keeps the cut side towards the visitor.
+    spin.rotation.y = Math.sin(p * Math.PI * 2) * 0.2 + (reduced ? 0 : Math.sin(t * 0.35) * 0.06) - 0.12;
 
     const f = Math.sin(t * 13) * 0.5 + Math.sin(t * 21.7) * 0.35;
     candle.flame.scale.set(1 - f * 0.04, 1 + f * 0.1, 1 - f * 0.04);
-    candle.light.intensity = 0.5 + f * 0.12;
+    candle.light.intensity = (0.5 + f * 0.12) * vFinish;
   }
   stage.onFrame(apply);
 
@@ -199,7 +185,7 @@ export function initAnatomyCake(canvas: HTMLCanvasElement, { reduced, narrow }: 
     stage,
     setProgress(v: number, instant = false) {
       target = v;
-      if (instant) { p = v; emph.fill(1); }
+      if (instant) p = v;
       if (reduced) stage.renderOnce();
     },
   };

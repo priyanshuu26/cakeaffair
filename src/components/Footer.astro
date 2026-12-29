@@ -1,6 +1,6 @@
 ---
 // Footer: cream frosting drips onto chocolate. Ordering line, contacts,
-// brand phrases on a slow marquee, optional ganache-pour video, giant cropped wordmark.
+// brand phrases on a slow marquee, optional ganache-pour video, giant wordmark.
 import Drip from './Drip.astro';
 import { site, media, credit } from '../data/site';
 
@@ -240,9 +240,10 @@ const phrases = [
   .ft-small a { color: var(--batter); text-decoration-color: rgb(233 183 177 / .7); }
   .ft-small a:hover { color: var(--rose); }
 
-  /* ---------- giant cropped wordmark ---------- */
+  /* ---------- giant wordmark ---------- */
   .ft-wordmark {
-    margin: clamp(1rem, 3vw, 2.5rem) 0 -0.24em;
+    margin: clamp(1rem, 3vw, 2.5rem) 0 0;
+    padding-bottom: 5.5rem; /* keeps the letters clear of the "Powered by Netlify" badge */
     max-width: none;
     text-align: center;
     white-space: nowrap;

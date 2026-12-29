@@ -1,6 +1,6 @@
 ---
 // Anatomy of a cake: a pinned section where the procedural cake (src/lib/cake/anatomyCake.ts)
-// comes apart into sponge, filling, frosting and finish as you scroll. Each step mirrors
+// is built up from sponge, filling, frosting and finish as you scroll. Each step mirrors
 // a choice on the custom-cake order form. Phones hold the section on
 // screen and build the cake up from stills, one layer per step.
 import Drip from './Drip.astro';
@@ -88,7 +88,7 @@ const steps = [
   });
 
   let cake: { setProgress: (p: number, instant?: boolean) => void } | null = null;
-  let progress = reduced ? 0.2 : 0;
+  let progress = reduced ? 1 : 0;
 
   function setActive(p: number) {
     const idx = p < EDGES[0] - 0.04 ? -1 : EDGES.filter((e) => p >= e - 0.04).length - 1;
@@ -183,14 +183,14 @@ const steps = [
     align-content: center;
     column-gap: clamp(2rem, 5vw, 5rem);
     align-items: start;
-    padding-block: clamp(1.25rem, 3vh, 2.5rem);
+    padding-block: 96px 1.25rem; /* top: room for the header, which slides back in when scrolling up */
   }
   .anatomy__intro { grid-column: 1; grid-row: 1; }
   .anatomy__body { grid-column: 1; grid-row: 2; position: relative; padding-left: 1.6rem; margin-top: clamp(1.2rem, 3vh, 2.2rem); }
   .anatomy__stage {
     grid-column: 2; grid-row: 1 / span 2;
     position: relative;
-    height: min(86vh, 860px);
+    height: min(100vh - 96px - 1.25rem, 860px);
     align-self: center;
   }
   .anatomy__stage::before {
@@ -209,7 +209,7 @@ const steps = [
   .is-still .anatomy__stills { display: block; }
   .is-still .anatomy__canvas { display: none; }
 
-  .anatomy__title { font-size: clamp(2.6rem, 4.6vw, 4.2rem); margin-top: .2rem; max-width: 12ch; }
+  .anatomy__title { font-size: clamp(2.6rem, min(4.6vw, 7.2vh), 4.2rem); margin-top: .2rem; max-width: 12ch; }
   .anatomy__title em { font-style: italic; color: var(--raspberry); font-weight: 400; }
 
   .anatomy__track {
@@ -238,7 +238,7 @@ const steps = [
   }
   .anatomy__step.is-active .anatomy__num { color: var(--raspberry); }
   .anatomy__step-title { font-size: var(--step-3); line-height: 1.1; }
-  .anatomy__step-body { margin: .35rem 0 0; color: var(--cocoa-soft); font-size: 1.02rem; line-height: 1.55; max-width: 40ch; }
+  .anatomy__step-body { margin: .35rem 0 0; color: var(--cocoa-soft); font-size: 1.02rem; line-height: 1.5; max-width: 50ch; }
 
   .anatomy__link {
     display: inline-block; margin-top: clamp(.9rem, 2.4vh, 1.6rem);
@@ -255,9 +255,21 @@ const steps = [
 
   /* Short desktop windows: tighten the list so the pinned view fits. */
   @media (min-width: 760px) and (max-height: 820px) {
-    .anatomy__title { font-size: var(--step-4); }
-    .anatomy__step-body { font-size: .92rem; }
+    .anatomy__title { font-size: clamp(1.9rem, 5.6vh, 2.8rem); max-width: none; }
+    .anatomy__step-body { font-size: .92rem; line-height: 1.4; margin-top: .2rem; }
     .anatomy__step-title { font-size: var(--step-2); }
+    .anatomy__body { margin-top: 1rem; }
+    .anatomy__link { margin-top: .7rem; }
+  }
+  @media (min-width: 760px) and (max-width: 1100px) and (max-height: 820px) {
+    .anatomy__intro .label { display: none; }
+    .anatomy__title { font-size: 1.9rem; }
+    .anatomy__step-body { font-size: .88rem; }
+    .anatomy__steps { gap: .55rem; }
+  }
+  @media (min-width: 760px) and (max-height: 680px) {
+    .anatomy__intro .label { display: none; }
+    .anatomy__steps { gap: .5rem; }
   }
 
   /* Phones: one full screen that stays put while the cake builds up, one step at a time. */
@@ -293,7 +305,7 @@ const steps = [
     .anatomy__link { display: none; }
   }
 
-  /* Reduced motion: a static exploded view with every step readable. */
+  /* Reduced motion: the finished cake with every step readable. */
   .is-static .anatomy__step { opacity: 1; transform: none; }
   .is-static .anatomy__fill { --p: 1 !important; }
   @media (max-width: 759px) {
