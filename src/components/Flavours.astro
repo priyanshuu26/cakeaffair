@@ -37,6 +37,20 @@ const nameParts = (name: string) => name.split(' ');
     <h2 id="flavours-title" class="flv__title">
       {totalWords} flavours,<br /><em>and counting</em>
     </h2>
+
+    <figure class="flv__baker" data-flv-baker>
+      <div class="flv__baker-arch">
+        <img src={media.portrait.src} alt={media.portrait.alt} width="880" height="963" loading="lazy" decoding="async" />
+      </div>
+      <figcaption class="flv__baker-cap script">
+        Baked with love by Sakshi
+        <svg viewBox="0 0 120 12" aria-hidden="true"><path d="M3 10C32 3 78 1 117 5" /></svg>
+      </figcaption>
+      <svg class="flv__doodle flv__doodle--a" viewBox="0 0 40 38" aria-hidden="true"><path d="M20 35C12 27 3 21 4 12 5 4 15 2 20 12 24 2 35 3 36 11 37 20 27 27 19 35" /></svg>
+      <svg class="flv__doodle flv__doodle--b" viewBox="0 0 40 38" aria-hidden="true"><path d="M20 35C12 27 3 21 4 12 5 4 15 2 20 12 24 2 35 3 36 11 37 20 27 27 19 35" /></svg>
+      <svg class="flv__doodle flv__doodle--c" viewBox="0 0 40 38" aria-hidden="true"><path d="M20 35C12 27 3 21 4 12 5 4 15 2 20 12 24 2 35 3 36 11 37 20 27 27 19 35" /></svg>
+    </figure>
+
     <div class="flv__introcopy">
       <p>
         Four families, from the classics you grew up with to the Indian sweets we grew up on, baked
@@ -166,6 +180,12 @@ const nameParts = (name: string) => name.split(' ');
     }
 
     if (reduced) return; // Everything is already laid out and visible.
+
+    const baker = section.querySelector<HTMLElement>('[data-flv-baker]')!;
+    gsap.timeline({ scrollTrigger: { trigger: baker, start: 'top 85%' }, defaults: { ease: 'expo.out' } })
+      .from(baker.querySelector('.flv__baker-arch'), { opacity: 0, y: 40, duration: 1.2 })
+      .from(baker.querySelector('.flv__baker-cap'), { opacity: 0, duration: 0.9 }, 0.35)
+      .from(baker.querySelectorAll('.flv__doodle'), { opacity: 0, scale: 0.4, duration: 0.9, stagger: 0.1 }, 0.45);
 
     const reveal = (panel: HTMLElement) => {
       const tl = gsap.timeline({ paused: true, defaults: { ease: 'expo.out' } });
@@ -307,6 +327,57 @@ const nameParts = (name: string) => name.split(' ');
   }
   .flv__hintline-rule { width: 3rem; height: 1px; background: currentColor; }
   .flv.is-track .flv__hintline { display: flex; }
+
+  /* ---------- Portrait ---------- */
+  .flv__baker { position: relative; margin: 0; width: var(--w); }
+  .flv__baker-arch {
+    position: relative;
+    aspect-ratio: 4 / 5;
+    overflow: hidden;
+    border-radius: 50% 50% 28px 28px / 40% 40% 28px 28px;
+    background: linear-gradient(200deg, var(--batter-deep), #DDBFA6);
+  }
+  /* Starts below the top of the arch so the hair has room under the curve. */
+  .flv__baker-arch img { position: absolute; left: 0; top: 9%; width: 100%; height: 91%; object-fit: cover; object-position: 55% 0; }
+  .flv__baker-cap {
+    position: relative;
+    width: max-content;
+    margin: .7rem auto 0;
+    font-size: calc(var(--w) * .115);
+    line-height: 1.2;
+    transform: rotate(-4deg);
+  }
+  .flv__baker-cap svg { position: absolute; left: 44%; top: 108%; width: 46%; }
+  .flv__baker svg { fill: none; stroke: var(--raspberry); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; overflow: visible; }
+  .flv__doodle { position: absolute; }
+  .flv__doodle--a { width: 30px; right: -8px; top: 5%; rotate: 14deg; }
+  .flv__doodle--b { width: 17px; right: 26px; top: -3%; rotate: -10deg; }
+  .flv__doodle--c { width: 21px; left: 0; top: 4%; rotate: -16deg; }
+
+  /* Desktop: sits in the right margin, clear of the headline. */
+  @media (min-width: 1000px) {
+    .flv__baker {
+      /* What is left of the row after the headline (about 7.75 times its font size) and a gap. */
+      --margin: max(0px, (100vw - var(--max)) / 2);
+      --headline: calc(7.75 * min(8.4vw, 8.4rem));
+      --free: calc(100vw - var(--margin) - 2 * var(--gutter) - var(--headline) - 56px);
+      --w: clamp(190px, min(20vw, var(--free)), 320px);
+      position: absolute; right: var(--gutter); top: clamp(120px, 11vw, 170px); }
+    .flv__intro { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+    .flv__introcopy p { max-width: min(44ch, 28vw); }
+  }
+  /* Tablet: beside the paragraph. */
+  @media (min-width: 600px) and (max-width: 999px) {
+    .flv__intro { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+    .flv__baker { --w: clamp(220px, 34vw, 300px); grid-column: 2; grid-row: 3; }
+    .flv__introcopy { grid-column: 1; grid-row: 3; }
+  }
+  /* Phone: centred between headline and paragraph. */
+  @media (max-width: 599px) {
+    .flv__baker { --w: min(66vw, 280px); grid-column: 1 / -1; justify-self: center; margin-top: 1.4rem; }
+    .flv__intro { grid-template-columns: 1fr; }
+    .flv__introcopy { grid-column: 1; margin-top: 1.4rem; }
+  }
 
   /* ---------- Panels: base (stacked) ---------- */
   .flv__panel {
@@ -630,7 +701,6 @@ const nameParts = (name: string) => name.split(' ');
   }
 
   @media (max-width: 759px) {
-    .flv__intro { grid-template-columns: 1fr; }
     .flv__name { font-size: clamp(2.9rem, 13vw, 4.2rem); }
     .flv__panel--fusion .flv__head { padding-right: 34vw; }
     .flv__seal { left: auto; right: -6%; }

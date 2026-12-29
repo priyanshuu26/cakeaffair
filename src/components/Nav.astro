@@ -1,4 +1,5 @@
 ---
+import Music from './Music.astro';
 import { site } from '../data/site';
 ---
 <header class="nav" data-nav>
@@ -16,7 +17,10 @@ import { site } from '../data/site';
         <li><a href="#treats">Party treats</a></li>
       </ul>
     </nav>
-    <a class="btn nav__cta" href="#order" data-magnetic="0.3">Order a cake</a>
+    <div class="nav__end">
+      <Music />
+      <a class="btn nav__cta" href="#order" data-magnetic="0.3">Order a cake</a>
+    </div>
   </div>
 </header>
 
@@ -78,6 +82,7 @@ import { site } from '../data/site';
   .nav__links a:hover { background-size: 100% 1.5px; }
   .nav__links a, .nav__cta { white-space: nowrap; }
   .nav__cta { padding: .75em 1.4em; }
+  .nav__end { display: flex; align-items: center; gap: clamp(.4rem, 1.2vw, .9rem); }
   /* Tight widths: stack the name, with "by Sakshi" tucked under the main words. */
   @media (max-width: 1000px) {
     .nav__brand { line-height: 1.05; }
@@ -90,4 +95,5 @@ import { site } from '../data/site';
     .nav__small:first-child { margin-right: .15em; }
     .nav__cta { padding: .7em 1.1em; font-size: .95rem; }
   }
+  @media (max-width: 340px) { .nav__cta { padding: .7em .8em; font-size: .85rem; } }
 </style>

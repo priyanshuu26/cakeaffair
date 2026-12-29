@@ -1,0 +1,125 @@
+---
+// Background music, on by default, with an on/off button. It tries to play as soon as the page
+// has loaded; most browsers block sound until the visitor interacts, so otherwise it fades in on
+// the first tap, click or key press. Turning it off lasts for the visit (this tab).
+---
+<button class="music" type="button" data-music data-src="/media/audio/coffee-shop.mp3" aria-label="Background music" aria-pressed="false" title="Background music">
+  <span class="music__bars" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+</button>
+
+<script>
+  const btn = document.querySelector<HTMLButtonElement>('[data-music]')!;
+  const KEY = 'ca-music';
+  const VOLUME = 0.45;
+  const FADE_MS = 1200;
+  const GESTURES = ['pointerup', 'click', 'keydown'] as const;
+
+  // Created without a source, so nothing downloads until the music is wanted.
+  const audio = new Audio();
+  audio.loop = true;
+  audio.preload = 'none';
+
+  let on = false;
+  let raf = 0;
+
+  const saved = () => { try { return sessionStorage.getItem(KEY); } catch { return null; } };
+  const save = (v: 'on' | 'off') => { try { sessionStorage.setItem(KEY, v); } catch {} };
+
+  function show(state: boolean) {
+    on = state;
+    btn.setAttribute('aria-pressed', String(state));
+  }
+
+  function fadeTo(to: number, done?: () => void) {
+    cancelAnimationFrame(raf);
+    const from = audio.volume;
+    const t0 = performance.now();
+    const step = (now: number) => {
+      const k = Math.min(1, Math.max(0, (now - t0) / FADE_MS));
+      audio.volume = from + (to - from) * k;
+      if (k < 1) raf = requestAnimationFrame(step);
+      else done?.();
+    };
+    raf = requestAnimationFrame(step);
+  }
+
+  async function start() {
+    if (!audio.src) { audio.src = btn.dataset.src!; audio.volume = 0; }
+    show(true);
+    try {
+      await audio.play();
+      if (on) { stopWaiting(); fadeTo(VOLUME); }
+    } catch {
+      if (audio.paused) show(false); // blocked or failed: the button can try again
+    }
+  }
+
+  function stop() {
+    show(false);
+    fadeTo(0, () => audio.pause());
+  }
+
+  btn.addEventListener('click', () => {
+    stopWaiting();
+    if (on) { stop(); save('off'); } else { start(); save('on'); }
+  });
+
+  function onGesture(e: Event) {
+    if (btn.contains(e.target as Node) || on) return; // the button handles itself
+    start();
+  }
+  function stopWaiting() {
+    btn.classList.remove('is-waiting');
+    GESTURES.forEach((g) => window.removeEventListener(g, onGesture));
+  }
+
+  const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  if (saved() !== 'off' && !saveData) {
+    btn.classList.add('is-waiting');
+    GESTURES.forEach((g) => window.addEventListener(g, onGesture));
+    // After load, so the music never competes with the page itself for bandwidth.
+    const tryNow = () => { if (!on && btn.classList.contains('is-waiting')) start(); };
+    if (document.readyState === 'complete') tryNow();
+    else window.addEventListener('load', tryNow, { once: true });
+  }
+
+  // Quiet while the tab is in the background or the phone is locked.
+  document.addEventListener('visibilitychange', () => {
+    if (!on) return;
+    if (document.hidden) audio.pause();
+    else audio.play().catch(() => show(false));
+  });
+</script>
+
+<style>
+  .music {
+    flex: none;
+    width: 42px; height: 42px; padding: 0;
+    display: grid; place-items: center;
+    border: 1px solid rgb(156 61 78 / .35); border-radius: 50%;
+    background: var(--batter); color: var(--raspberry);
+    cursor: pointer;
+    transition: background-color .3s, color .3s;
+  }
+  .music:hover, .music[aria-pressed='true'] { background: var(--raspberry); color: var(--batter); }
+  .music__bars { position: relative; display: flex; align-items: center; gap: 2.5px; height: 16px; }
+  .music__bars i { width: 2px; height: 100%; border-radius: 2px; background: currentColor; transform: scaleY(.3); }
+  /* Off: a slash through the bars. */
+  .music__bars::after {
+    content: ''; position: absolute; left: 50%; top: 50%;
+    width: 24px; height: 1.5px; background: currentColor;
+    transform: translate(-50%, -50%) rotate(-45deg);
+  }
+  .music[aria-pressed='true'] .music__bars::after, .music.is-waiting .music__bars::after { display: none; }
+  .music.is-waiting i:nth-child(even) { transform: scaleY(.75); }
+  .music[aria-pressed='true'] i { animation: music-bar 1s ease-in-out infinite alternate; }
+  .music[aria-pressed='true'] i:nth-child(2) { animation-delay: -.7s; }
+  .music[aria-pressed='true'] i:nth-child(3) { animation-delay: -.35s; }
+  .music[aria-pressed='true'] i:nth-child(4) { animation-delay: -.9s; }
+  @media (max-width: 420px) { .music { width: 36px; height: 36px; } }
+  @media (max-width: 340px) { .music { width: 30px; height: 30px; } }
+  @keyframes music-bar { to { transform: scaleY(1); } }
+  @media (prefers-reduced-motion: reduce) {
+    .music[aria-pressed='true'] i { animation: none; transform: scaleY(.7); }
+  }
+</style>

@@ -22,6 +22,7 @@ export const credit = { name: 'Priyanshu Buley' };
 export const media = {
   heroLoop: { ready: true, mp4: '/media/hero-loop.mp4', webm: '/media/hero-loop.webm', poster: '/media/hero-poster.jpg' },
   footerLoop: { ready: false, mp4: '/media/footer-loop.mp4', webm: '/media/footer-loop.webm', poster: '/media/footer-poster.jpg' },
+  portrait: { src: '/media/sakshi.webp', alt: 'Sakshi of The Cake Affair, smiling over one shoulder' },
   flavour: {
     classic: { ready: true, src: '/media/flavour-classic.webp', alt: 'A tall chocolate truffle cake with a glossy ganache drip' },
     fruity: { ready: true, src: '/media/flavour-fruity.webp', alt: 'A fresh fruit cream cake crowned with strawberries and blueberries' },
